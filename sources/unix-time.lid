@@ -1,6 +1,7 @@
 library: time
 files: library
        misc
+       posix-tz
        zone
        tzif
        time

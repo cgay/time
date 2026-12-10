@@ -135,8 +135,17 @@ define module %time
     $min-offset-seconds,
     $max-offset-seconds,
 
+    subzone-offset-seconds,
+    subzone-abbrev,
+    subzone-dst?,
+    zone-subzone,
+    zone-rule,
+
     // tzif
     <tzif>,
+    <tzif-error>,
+    <not-tzif-format-error>,
+    <leap-second>,
     bytes-to-int32,
     bytes-to-int64,
     load-zone,
@@ -149,5 +158,30 @@ define module %time
     tzif-leap-count,
     tzif-time-count,
     tzif-type-count,
-    tzif-char-count;
+    tzif-char-count,
+    tzif-leap-seconds,
+    tzif-leap-expiration,
+    tzif-footer,
+    leap-second-occurrence,
+    leap-second-correction,
+
+    // posix-tz
+    <posix-tz>,
+    <posix-tz-error>,
+    <tz-rule>,
+    parse-posix-tz,
+    posix-tz-period,
+    posix-tz-string,
+    posix-tz-std-abbrev,
+    posix-tz-std-offset,
+    posix-tz-dst-abbrev,
+    posix-tz-dst-offset,
+    posix-tz-start-rule,
+    posix-tz-end-rule,
+    posix-tz-extended?,
+    tz-rule-kind,
+    tz-rule-month,
+    tz-rule-week,
+    tz-rule-day,
+    tz-rule-seconds;
 end module %time;

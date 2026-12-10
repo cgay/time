@@ -3,7 +3,8 @@
 **Current status as of Oct 2024:**
 
 *  Most APIs work, but on Linux and macOS only.
-*  Aware time zones are incomplete because TZif support is incomplete.
+*  Aware time zones are incomplete: TZif files, including the version 2+ footer rules, are
+   read, but formatting with aware zones is unfinished.
 *  Needs more tests.
 *  No monotonic clock support yet.
 *  Assumes 64-bit integers.
@@ -133,7 +134,7 @@ The library API can be logically separated into several parts:
   very enlightening about the distinctions between various time concepts.
 * [This blog post](https://codeblog.jonskeet.uk/2010/12/01/the-joys-of-date-time-arithmetic/)
   on some of the oddities of date/time arithmetic.
-* [RFC 9636, TZif format](https://datatracker.ietf.org/doc/html/rfc9636)
+* [RFC 9636, TZif format](https://www.rfc-editor.org/rfc/rfc9636) (obsoletes RFC 8536)
 * Calendrical Calculations -- The Ultimate Edition -- by Reingold and Dershowitz
 * https://stackoverflow.com/questions/11188621/how-can-i-convert-seconds-since-the-epoch-to-hours-minutes-seconds-in-java/11197532#11197532
 * https://stackoverflow.com/questions/7960318/math-to-convert-seconds-since-1970-into-date-and-vice-versa

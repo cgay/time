@@ -102,6 +102,13 @@ define class <aware-zone> (<zone>)
   // asking about recent times.
   constant slot subzones :: <vector>, // of <subzone>
     required-init-keyword: subzones:;
+  // The rule from the footer of a version 2+ TZif file. If not #f then it describes
+  // how the zone changes over time starting at the start time of the newest subzone, and
+  // for every time after that. Otherwise the newest subzone extends to the end of time.
+  // Footers for zones that don't observe daylight savings time are not kept here since
+  // the newest subzone already says everything there is to say.
+  constant slot zone-rule :: false-or(<posix-tz>) = #f,
+    init-keyword: rule:;
 end class;
 
 define method initialize (zone :: <aware-zone>, #key subzones :: <vector>, #all-keys)
@@ -141,6 +148,9 @@ define method dump-zone (zone :: <aware-zone>) => ()
       format-out("%s\n", sub);
     end;
   end;
+  if (zone.zone-rule)
+    format-out("after %s: %s\n", zone.subzones[0].subzone-start-time, zone.zone-rule);
+  end;
 end method;
 
 define constant $utc :: <naive-zone>
@@ -161,30 +171,51 @@ define method local-time-zone () => (zone :: <zone>)
       end
 end method;
 
+// Computes the subzone in effect at `time` according to the footer rule of a TZif file.
+// The subzone starts at the most recent transition described by the rule, so these are
+// made on demand because the rule produces an unbounded number of them.
+define function rule-subzone
+    (rule :: <posix-tz>, time :: <time>) => (_ :: <subzone>)
+  let (start-days, start-seconds, offset, abbrev, dst?)
+    = posix-tz-period(rule, time.%days, time.%nanoseconds);
+  make(<subzone>,
+       start-time: make(<time>,
+                        days: start-days,
+                        nanoseconds: start-seconds * $nanos/second),
+       offset-seconds: offset,
+       abbrev: abbrev,
+       dst?: dst?)
+end function;
+
 define function zone-subzone
     (zone :: <aware-zone>, time :: <time>) => (_ :: <subzone>)
   let subs = zone.subzones;
   let len :: <integer> = subs.size;
+  let rule = zone.zone-rule;
   // Subzones are in order with newest transition first.
-  iterate loop (i :: <integer> = 0)
-    if (i < len)
-      let subzone :: <subzone> = subs[i];
-      if (time >= subzone.subzone-start-time)
-        subzone
+  if (rule & time >= subs[0].subzone-start-time)
+    // After the last transition in the file the footer rule is in charge.
+    rule-subzone(rule, time)
+  else
+    iterate loop (i :: <integer> = 0)
+      if (i < len)
+        let subzone :: <subzone> = subs[i];
+        if (time >= subzone.subzone-start-time)
+          subzone
+        else
+          loop(i + 1)
+        end
       else
-        loop(i + 1)
+        // We effectively extend the oldest subzone infinitely into the past.
+        // This is consistent with this text from the tzfile man page:
+        //   "Also, if there is at least one transition, time type 0 is associated with
+        //   the time period from the indefinite past up to but not including the
+        //   earliest transition time."
+        // `initialize(<aware-zone>)` requires at least one subzone.
+        subs[subs.size - 1]
       end
-    else
-      // We effectively extend the oldest subzone infinitely into the past.
-      // This is consistent with this text from the tzfile man page:
-      //   "Also, if there is at least one transition, time type 0 is associated with the
-      //   time period from the indefinite past up to but not including the earliest
-      //   transition time."
-      // We assume `initialize(<aware-zone>)` requires at least one zone, which may change
-      // once I implement the version 2+ TZif footer record.
-      subs[subs.size - 1]
-    end
-  end iterate
+    end iterate
+  end
 end function;
 
 define method zone-offset-seconds
