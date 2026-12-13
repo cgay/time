@@ -763,6 +763,8 @@ define test test-footer-far-from-now ()
     assert-no-errors(zone-offset-seconds(sydney, time: extreme));
     assert-true(member?(zone-offset-seconds(sydney, time: extreme), #[36000, 39600]));
   end;
+  // A period that began before the earliest representable time starts there.
+  assert-equal($minimum-time, zone-subzone(sydney, $minimum-time).subzone-start-time);
 end test;
 
 define test test-aware-zone-rule ()

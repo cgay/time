@@ -346,7 +346,7 @@ define function posix-tz-period
   // The Gregorian calendar repeats exactly every 400 years (an "era"), including the days
   // of the week. Moving the instant into the first era after 1970 keeps all of the
   // arithmetic below small no matter how far in the future (or past) the instant is.
-  let (eras, day-in-era) = floor/(days, $days/era);
+  let day-in-era = modulo(days, $days/era);
   let instant = day-in-era * 86400 + floor/(nanoseconds, $nanos/second);
   let (year, month, day-of-month) = civil-from-days(day-in-era);
   ignorable(month, day-of-month);
@@ -381,8 +381,13 @@ define function posix-tz-period
     = best-time | posix-tz-error("no DST transition found for TZ string %=",
                                  tz.posix-tz-string);
   let (start-day-in-era, start-seconds) = floor/(latest, 86400);
-  values(start-day-in-era + eras * $days/era,
-         start-seconds,
+  // Move the start back to the era of the original instant, as an offset (zero or
+  // negative) from `days`. Near $minimum-time the period began before the earliest
+  // representable day, so its start is clamped to $minimum-time.
+  let delta = start-day-in-era - day-in-era;
+  let clamp? = days < $minimum-integer - delta;
+  values(if (clamp?) $minimum-integer else days + delta end,
+         if (clamp?) 0 else start-seconds end,
          if (best-dst?) tz.posix-tz-dst-offset else tz.posix-tz-std-offset end,
          if (best-dst?) tz.posix-tz-dst-abbrev else tz.posix-tz-std-abbrev end,
          best-dst?)
