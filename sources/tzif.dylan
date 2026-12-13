@@ -114,7 +114,12 @@ end method;
 // Load all TZif format files in `root-directory`. Return a map from zone names to <zone>
 // objects. This is designed to read the /usr/share/zoneinfo directory on Linux.
 define function load-tzif-zones
-    (root-directory :: <directory-locator>) => (zones :: <string-table>)
+    (root-directory :: <directory-locator>, #key skip-directories :: <sequence> = #[])
+ => (zones :: <string-table>)
+  // skip-directories names immediate subdirectories of root-directory that are not
+  // loaded (e.g., "posix" and "right", which duplicate the main zoneinfo tree).
+  let skipped = map(method (name) subdirectory-locator(root-directory, name) end,
+                    skip-directories);
   let zones = make(<string-table>, size: 700);
   let loaded-files = make(<string-table>, size: 700);
   local
@@ -159,8 +164,10 @@ define function load-tzif-zones
         #"file", #"link" =>
           load-file(directory, filename);
         #"directory" =>
-          do-directory(do-one, subdirectory-locator(as(<directory-locator>, directory),
-                                                    filename));
+          let subdir = subdirectory-locator(as(<directory-locator>, directory), filename);
+          if (~member?(subdir, skipped, test: \=))
+            do-directory(do-one, subdir);
+          end;
       end select;
     end method;
   do-directory(do-one, root-directory);
