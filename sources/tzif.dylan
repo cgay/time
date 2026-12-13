@@ -121,7 +121,7 @@ define function load-tzif-zones
     method add-zone (name :: <string>, zone :: <zone>, locator :: <file-locator>)
                  => (z :: <zone>?)
       debug-tzif("loaded zone %s (%s) from %s\n", zone, name, locator);
-      let name2 = map(method (c) iff(c = '_', ' ', c) end, name);
+      let name2 = map(method (c) iff(c == '_', ' ', c) end, name);
       if (name ~= name2)
         zones[name2] := zone;
       end;
@@ -195,7 +195,7 @@ define function load-zone (tzif :: <tzif>) => (zone :: <aware-zone>)
     2, 3, 4 =>
       let first-header-version = tzif.tzif-version;
       decode-header(tzif, tzif.tzif-end-of-v1-data, tzif.tzif-version);
-      if (tzif.tzif-version ~= first-header-version)
+      if (tzif.tzif-version ~== first-header-version)
         tzif-error("%s: the version in the first header (%d) differs from the version in"
                      " the second header (%d)",
                    tzif.tzif-source, first-header-version, tzif.tzif-version);
@@ -211,7 +211,7 @@ define function decode-header
   let data :: <byte-vector> = tzif.tzif-data;
   if (~tzif?(data, start))
     // Only the first header says whether this is a TZif file at all.
-    let error-class = iff(start = 0, <not-tzif-format-error>, <tzif-error>);
+    let error-class = iff(start == 0, <not-tzif-format-error>, <tzif-error>);
     error(make(error-class,
                format-string: "%s: magic 'TZif' bytes not found at position %d",
                format-arguments: list(tzif.tzif-source, start)));
@@ -248,7 +248,7 @@ define function decode-header
                  tzif.tzif-source, start);
     end;
   end;
-  let time-size = iff(version = 1, 4, 8);
+  let time-size = iff(version == 1, 4, 8);
   let data-end
     = start + $tzif-header-octet-count
             + tzif.tzif-time-count * time-size       // transition times
@@ -263,7 +263,7 @@ define function decode-header
                  " but the file is only %d bytes long",
                tzif.tzif-source, start, data-end, data.size);
   end;
-  if (version = 1)
+  if (version == 1)
     tzif.tzif-end-of-v1-data := data-end;
   else
     tzif.tzif-end-of-v2-data := data-end;
@@ -279,15 +279,15 @@ end function;
 define function check-header-counts (tzif :: <tzif>)
   let source = tzif.tzif-source;
   let type-count = tzif.tzif-type-count;
-  if (type-count = 0)
+  if (type-count == 0)
     tzif-error("%s: typecnt must not be zero", source);
   end;
-  if (tzif.tzif-char-count = 0)
+  if (tzif.tzif-char-count == 0)
     tzif-error("%s: charcnt must not be zero", source);
   end;
   for (count in vector(tzif.tzif-is-utc-count, tzif.tzif-is-std-count),
        name in #["isutcnt", "isstdcnt"])
-    if (count ~= 0 & count ~= type-count)
+    if (count ~== 0 & count ~== type-count)
       tzif-error("%s: %s (%d) must be zero or equal to typecnt (%d)",
                  source, name, count, type-count);
     end;
@@ -332,7 +332,7 @@ define function decode-tzif-data-block
   // If there are no transitions then the footer is the only thing that describes any
   // time at all. If it has a DST rule then `rule` takes care of that, otherwise the
   // standard time from the footer is used here instead of the first local time type.
-  let use-footer? = footer & tzif.tzif-time-count = 0 & ~rule;
+  let use-footer? = footer & tzif.tzif-time-count == 0 & ~rule;
   add!(subzones, make(<subzone>,
                       start-time: $minimum-time,
                       offset-seconds: iff(use-footer?,
@@ -404,7 +404,7 @@ define function decode-local-time-types
     local-offsets[i] := bytes-to-int32(data, start, "utcoff");
     // RFC 9636: utoff must not be -2^31. (Other out of range values are caught when
     // the <subzone> is made.)
-    if (local-offsets[i] = -2147483648)
+    if (local-offsets[i] == -2147483648)
       tzif-error("%s: invalid utoff -2^31 for local time type starting at index %d",
                  tzif.tzif-source, start);
     end;
@@ -461,17 +461,17 @@ define function decode-leap-seconds
     // A version 4 file may have a final record that repeats the previous correction in
     // order to give the time at which the leap second table expires.
     let expiration? = (i > 0
-                         & i = count - 1
+                         & i == count - 1
                          & tzif.tzif-version >= 4
-                         & correction = previous-correction);
-    if (i = 0)
+                         & correction == previous-correction);
+    if (i == 0)
       if (occurrence < 0)
         tzif-error("%s: the first leap second occurrence time (%d) must not be negative",
                    source, occurrence);
       end;
       // Version 4 files may have the start of the table truncated, in which case the
       // first correction can be anything.
-      if (tzif.tzif-version < 4 & abs(correction) ~= 1)
+      if (tzif.tzif-version < 4 & abs(correction) ~== 1)
         tzif-error("%s: the first leap second correction (%d) must be 1 or -1",
                    source, correction);
       end;
@@ -481,7 +481,7 @@ define function decode-leap-seconds
                      " one (%d)",
                    source, i, occurrence, previous-occurrence);
       end;
-      if (~expiration? & abs(correction - previous-correction) ~= 1)
+      if (~expiration? & abs(correction - previous-correction) ~== 1)
         tzif-error("%s: leap second %d correction (%d) must differ from the previous"
                      " correction (%d) by exactly 1",
                    source, i, correction, previous-correction);
@@ -507,20 +507,20 @@ define function decode-indicators
   let data = tzif.tzif-data;
   for (i from 0 below tzif.tzif-is-std-count)
     let std? = data[std/wall-start + i];
-    unless (std? = 0 | std? = 1)
+    unless (std? == 0 | std? == 1)
       tzif-error("%s: invalid standard/wall indicator %d at index %d, should be 0 or 1",
                  source, std?, i);
     end;
   end;
   for (i from 0 below tzif.tzif-is-utc-count)
     let ut? = data[ut/local-start + i];
-    unless (ut? = 0 | ut? = 1)
+    unless (ut? == 0 | ut? == 1)
       tzif-error("%s: invalid UT/local indicator %d at index %d, should be 0 or 1",
                  source, ut?, i);
     end;
     // If the standard/wall indicators are omitted then everything is wall time.
     let std? = iff(tzif.tzif-is-std-count > 0, data[std/wall-start + i], 0);
-    if (ut? = 1 & std? ~= 1)
+    if (ut? == 1 & std? ~== 1)
       tzif-error("%s: the UT/local indicator at index %d is UT but the standard/wall"
                    " indicator is wall; UT requires standard",
                  source, i);
@@ -531,7 +531,7 @@ end function;
 define function tzif? (data :: <byte-vector>, start :: <integer>)
   block (return)
     for (char in "TZif", i from start)
-      if (i >= data.size | as(<integer>, char) ~= data[i])
+      if (i >= data.size | as(<integer>, char) ~== data[i])
         return(#f);
       end;
     end;
@@ -595,7 +595,7 @@ define not-inline function parse-nul-terminated-string
   iterate loop (i = bpos)
     if (i >= epos)
       values(#f, i)
-    elseif (bytes[i] = 0)
+    elseif (bytes[i] == 0)
       values(map-as(<string>, curry(as, <character>), v),
              i)
     else
@@ -620,7 +620,7 @@ define function decode-footer (tzif :: <tzif>) => (tz :: false-or(<posix-tz>))
   if (bpos < 0)
     #f
   else
-    if (bpos >= data.size | data[bpos] ~= 10)
+    if (bpos >= data.size | data[bpos] ~== 10)
       tzif-error("%s: the footer, which must start with a newline, is missing at position %d",
                  source, bpos);
     end;
@@ -631,11 +631,11 @@ define function decode-footer (tzif :: <tzif>) => (tz :: false-or(<posix-tz>))
     end;
     for (i from bpos + 1 below epos)
       // RFC 9636 says the string is ASCII, and in particular that it contains no NUL.
-      if (data[i] = 0 | data[i] > 127)
+      if (data[i] == 0 | data[i] > 127)
         tzif-error("%s: invalid byte %d in the footer at position %d", source, data[i], i);
       end;
     end;
-    if (epos = bpos + 1)
+    if (epos == bpos + 1)
       #f
     else
       let text = map-as(<string>, curry(as, <character>),
@@ -663,7 +663,7 @@ define function find-byte
  => (index :: false-or(<integer>))
   block (return)
     for (i from start below bytes.size)
-      if (bytes[i] = byte)
+      if (bytes[i] == byte)
         return(i);
       end;
     end;

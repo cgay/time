@@ -255,7 +255,7 @@ end method;
 
 define /* inline */ function offset-to-string
     (offset :: <integer>) => (_ :: <string>)
-  if (offset = 0)
+  if (offset == 0)
     "+00:00"                    // frequent case? avoid allocation.
   else
     let (hours, minutes) = floor/(abs(offset), 60.0);

@@ -106,7 +106,7 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
     end,
 
     method accept (char :: <character>) => (accepted? :: <boolean>)
-      if (peek() = char)
+      if (peek() == char)
         pos := pos + 1;
         #t
       else
@@ -125,7 +125,7 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
     method parse-name () => (name :: <string>)
       if (accept('<'))
         let start = pos;
-        while (peek() & peek() ~= '>')
+        while (peek() & peek() ~== '>')
           pos := pos + 1;
         end;
         let name = copy-sequence(string, start: start, end: pos);
@@ -136,7 +136,7 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
           fail("empty zone abbreviation");
         end;
         for (c in name)
-          unless (tz-alpha?(c) | tz-digit?(c) | c = '+' | c = '-')
+          unless (tz-alpha?(c) | tz-digit?(c) | c == '+' | c == '-')
             fail(format-to-string("invalid character %= in zone abbreviation", c));
           end;
         end;
@@ -164,7 +164,7 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
           fail(format-to-string("%s has too many digits", what));
         end;
       end;
-      if (pos = start)
+      if (pos == start)
         fail(format-to-string("expected a number for %s", what));
       end;
       n
@@ -261,7 +261,7 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
          dst-offset: std-offset)
   else
     let dst-abbrev = parse-name();
-    let dst-offset = if (peek() & peek() ~= ',')
+    let dst-offset = if (peek() & peek() ~== ',')
                        parse-offset("daylight time offset")
                      else
                        std-offset + 3600
@@ -292,7 +292,7 @@ end function;
 // --- Evaluating rules ---
 
 define function tz-leap-year? (year :: <integer>) => (leap? :: <boolean>)
-  (modulo(year, 4) = 0 & modulo(year, 100) ~= 0) | modulo(year, 400) = 0
+  (modulo(year, 4) == 0 & modulo(year, 100) ~== 0) | modulo(year, 400) == 0
 end function;
 
 define function tz-days-in-month

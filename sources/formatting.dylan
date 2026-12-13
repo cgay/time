@@ -123,7 +123,7 @@ define table $time-format-map :: <string-table>
 
 define function format-nanos-with-minimum-digits
     (stream :: <stream>, nanos :: <integer>) => ()
-  if (nanos = 0)
+  if (nanos == 0)
     // Since the '.' must be a literal string in the formatter, provided by the
     // user, we need to output something even if nanos are 0.
     write-element(stream, '0');
@@ -131,7 +131,7 @@ define function format-nanos-with-minimum-digits
     // We could do fewer divisions than this. Binary search, essentially.
     iterate loop(n = nanos, i = 9)
       let (q, r) = floor/(n, 10);
-      if (r = 0)
+      if (r == 0)
         loop(q, i - 1)
       else
         write(stream, integer-to-string(n, size: i));
@@ -183,7 +183,7 @@ define method format-zone-offset
      #key colon? :: <boolean>, utc-name :: <string>?)
  => ()
   let offset = zone-offset-seconds(zone);
-  if (offset = 0 & utc-name)
+  if (offset == 0 & utc-name)
     write(stream, utc-name);
   else
     write-element(stream, if (offset < 0) '-' else '+' end);
@@ -194,7 +194,7 @@ define method format-zone-offset
       write-element(stream, ':')
     end;
     format-ndigit-int(2, stream, minute);
-    if (second ~= 0)
+    if (second ~== 0)
       if (colon?)
         write-element(stream, ':');
       end;
@@ -327,7 +327,7 @@ define method format-duration
  => ()
   let nanos :: <integer> = duration.duration-nanoseconds;
   block (return)
-    if (nanos = 0)
+    if (nanos == 0)
       // Choice of seconds as the unit is kind of arbitrary.
       write(stream, if (long?) "0 seconds" else "0s" end);
       return();
@@ -344,7 +344,7 @@ define method format-duration
             print(n, stream);
             if (long?) write-element(stream, ' ') end;
             write(stream, unit);
-            if (long? & n ~= 1) write-element(stream, 's'); end;
+            if (long? & n ~== 1) write-element(stream, 's'); end;
             did-any-output? := #t;
           end method,
           method do-units (items :: <sequence>)
@@ -372,7 +372,7 @@ define method format-duration
       iterate loop(n = nanos, i = 9)
         if (n > 0)
           let (q, r) = floor/(n, 10);
-          if (r = 0)
+          if (r == 0)
             loop(q, i - 1)
           else
             write-element(stream, '.');
@@ -494,7 +494,7 @@ define method parse-duration
                     // whitespace, to prevent e.g. "m" matching "mom".
                     & begin
                         let j = i + name.size;
-                        j = _end
+                        j == _end
                           | decimal-digit?(s[j])
                           | whitespace?(s[j])
                       end)
