@@ -342,12 +342,13 @@ end method;
 
 // Returns the current time provided by the system's realtime clock.
 define method time-now () => (t :: <time>)
-  let spec = make(<timespec*>);
-  let result = clock-gettime(get-clock-realtime(), spec);
-  let (days, seconds) = floor/(spec.timespec-seconds, 24 * 60 * 60);
-  make(<time>,
-       days: days,
-       nanoseconds: seconds * $nanos/second + spec.timespec-nanoseconds)
+  with-stack-structure (spec :: <timespec*>)
+    clock-gettime(get-clock-realtime(), spec);
+    let (days, seconds) = floor/(spec.timespec-seconds, 24 * 60 * 60);
+    make(<time>,
+         days: days,
+         nanoseconds: seconds * $nanos/second + spec.timespec-nanoseconds)
+  end
 end method;
 
 
