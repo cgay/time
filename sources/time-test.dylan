@@ -6,6 +6,24 @@ define test test-current-time ()
   assert-true(t.%nanoseconds >= 0 & t.%nanoseconds < 1_000_000_000 * 60 * 60 * 24);
 end test;
 
+// time-now agrees with the operating system's clock, including the time of day.
+define test test-current-time-matches-system-clock ()
+  let date = current-date();
+  let now = time-now();
+  let zone = make(<naive-zone>,
+                  offset-seconds: date-time-zone-offset(date) * 60, // from minutes
+                  name: "local");
+  let system-now = compose-time(date-year(date), as(<month>, date-month(date)),
+                                date-day(date), date-hours(date), date-minutes(date),
+                                date-seconds(date), 0, zone: zone);
+  local method seconds-since-epoch (t)
+          t.%days * 86400 + floor/(t.%nanoseconds, 1_000_000_000)
+        end;
+  assert-true(abs(seconds-since-epoch(now) - seconds-since-epoch(system-now)) <= 60,
+              format-to-string("time-now() is %s but the system clock says %s",
+                               now, system-now));
+end test;
+
 // TODO: test non-UTC zone
 define test test-compose-time ()
   let t1 = compose-time(1970, $january, 1, 0, 0, 0, 0, zone: $utc);
@@ -117,4 +135,30 @@ define test test-parse-time ()
                parse-time("04 Jul 2030 12:00 PM EDT", format: fmt));
   // Unknown abbreviations are an error rather than a guess.
   assert-signals(<time-error>, parse-time("04 Jul 2030 12:00 PM XYZ", format: fmt));
+end test;
+
+define test test-format-fractional-seconds ()
+  let t = compose-time(2030, $july, 4, 16, 0, 0, 123_456_789);
+  for (item in #[#["{millis}", "123"], #["{micros}", "123456"],
+                 #["{nanos}", "123456789"], #["{f1}", "1"], #["{f2}", "12"],
+                 #["{f3}", "123"], #["{f4}", "1234"], #["{f5}", "12345"],
+                 #["{f6}", "123456"], #["{f7}", "1234567"], #["{f8}", "12345678"],
+                 #["{f9}", "123456789"]])
+    let (fmt, want) = apply(values, item);
+    assert-equal(want, with-output-to-string (s)
+                         format-time(s, fmt, t)
+                       end,
+                 fmt);
+  end;
+  // Leading zeros are kept.
+  let t = compose-time(2030, $july, 4, 16, 0, 0, 5_000_000);
+  assert-equal("005 005000", with-output-to-string (s)
+                               format-time(s, "{millis} {micros}", t)
+                             end);
+  // What format-time writes, parse-time reads back.
+  let t = compose-time(2030, $july, 4, 16, 0, 0, 123_000_000);
+  let text = with-output-to-string (s)
+               format-time(s, $rfc3339-milliseconds, t)
+             end;
+  assert-equal(t, parse-time(text, format: $rfc3339-milliseconds));
 end test;

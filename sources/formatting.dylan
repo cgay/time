@@ -93,21 +93,21 @@ define table $time-format-map :: <string-table>
       "PM"     => pair(#"hour", format-uppercase-am-pm),
       "MM"     => pair(#"minute", curry(format-ndigit-int, 2)),
       "SS"     => pair(#"second", curry(format-ndigit-int, 2)),
-      "millis" => pair(#"nanosecond", curry(format-ndigit-int-mod, 3, 1000)),
-      "micros" => pair(#"nanosecond", curry(format-ndigit-int-mod, 6, 1_000_000)),
-      "nanos"  => pair(#"nanosecond", curry(format-ndigit-int-mod, 9, 1_000_000_000)),
+      "millis" => pair(#"nanosecond", curry(format-fraction, 3)),
+      "micros" => pair(#"nanosecond", curry(format-fraction, 6)),
+      "nanos"  => pair(#"nanosecond", curry(format-fraction, 9)),
       // f = fractional seconds with minimum digits. fN outputs exactly N digits.
       "f"      => pair(#"nanosecond", format-nanos-with-minimum-digits),
       // Not sure if some of these will be used, but might as well be complete.
-      "f1"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 1, 10)),
-      "f2"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 2, 100)),
-      "f3"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 3, 1000)),
-      "f4"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 4, 10_000)),
-      "f5"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 5, 100_000)),
-      "f6"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 6, 1_000_000)),
-      "f7"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 7, 10_000_000)),
-      "f8"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 8, 100_000_000)),
-      "f9"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 9, 1_000_000_000)),
+      "f1"     => pair(#"nanosecond", curry(format-fraction, 1)),
+      "f2"     => pair(#"nanosecond", curry(format-fraction, 2)),
+      "f3"     => pair(#"nanosecond", curry(format-fraction, 3)),
+      "f4"     => pair(#"nanosecond", curry(format-fraction, 4)),
+      "f5"     => pair(#"nanosecond", curry(format-fraction, 5)),
+      "f6"     => pair(#"nanosecond", curry(format-fraction, 6)),
+      "f7"     => pair(#"nanosecond", curry(format-fraction, 7)),
+      "f8"     => pair(#"nanosecond", curry(format-fraction, 8)),
+      "f9"     => pair(#"nanosecond", curry(format-fraction, 9)),
 
       "zone"     => pair(#"zone", format-zone-name),       // UTC, PST, etc
 
@@ -138,6 +138,13 @@ define function format-nanos-with-minimum-digits
       end;
     end iterate;
   end;
+end function;
+
+// Writes the first `digits` digits of the fraction of a second, truncating the rest.
+define function format-fraction
+    (digits :: <integer>, stream :: <stream>, nanos :: <integer>) => ()
+  let n = floor/(nanos, 10 ^ (9 - digits));
+  write(stream, integer-to-string(n, size: digits, fill: '0'));
 end function;
 
 define /* inline */ function format-ndigit-int-mod

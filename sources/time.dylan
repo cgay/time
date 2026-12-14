@@ -344,9 +344,10 @@ end method;
 define method time-now () => (t :: <time>)
   let spec = make(<timespec*>);
   let result = clock-gettime(get-clock-realtime(), spec);
+  let (days, seconds) = floor/(spec.timespec-seconds, 24 * 60 * 60);
   make(<time>,
-       days: floor/(spec.timespec-seconds, 24 * 60 * 60),
-       nanoseconds: spec.timespec-nanoseconds * 24 * 60 * 60)
+       days: days,
+       nanoseconds: seconds * $nanos/second + spec.timespec-nanoseconds)
 end method;
 
 
