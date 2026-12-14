@@ -270,6 +270,13 @@ Each of the following constants is bound to the corresponding instance of
    :parameter #key zone: An instance of :class:`<zone>`.
    :value time: An instance of :class:`<time>`.
 
+   All of *input* must match *format*, which defaults to :const:`$rfc3339`. The
+   ``{zone}`` component accepts a numeric offset, the name of a zone, or one of the
+   abbreviations UT, UTC, GMT, Z, EST, EDT, CST, CDT, MST, MDT, PST, and PDT. Other
+   abbreviations are rejected because they are ambiguous. *zone* is only used when
+   *input* doesn't specify a zone or offset. Signals :class:`<time-error>` if *input*
+   can't be parsed.
+
 .. generic-function:: time-components
 
    :signature: time-components (t #key zone) => (y mon d h min sec nano zone dow)

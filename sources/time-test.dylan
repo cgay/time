@@ -95,3 +95,26 @@ define test test-print-object ()
                            format-to-string("%=", $epoch)),
               "%= didn't match the regular expression", $epoch);
 end test;
+
+define test test-parse-time-named-zone ()
+  let fmt = make(<time-format>, string: "{yyyy}-{mm}-{dd} {HH}:{MM}:{SS} {zone}");
+  // EDT is UTC-4.
+  assert-equal(compose-time(2030, $july, 4, 16, 0, 0, 0),
+               parse-time("2030-07-04 12:00:00 EDT", format: fmt));
+  // The conversion to UTC may cross into the next day.
+  assert-equal(compose-time(2030, $july, 5, 2, 30, 15, 0),
+               parse-time("2030-07-04 22:30:15 EDT", format: fmt));
+end test;
+
+define test test-parse-time ()
+  let want = compose-time(2030, $july, 4, 16, 0, 0, 500_000_000);
+  assert-equal(want, parse-time("2030-07-04T16:00:00.5Z"));
+  assert-equal(want, parse-time("2030-07-04T12:00:00.5-04:00"));
+  assert-signals(<time-error>, parse-time("2030-07-04T16:00:00.5"));
+  assert-signals(<time-error>, parse-time("2030-02-29T16:00:00.5Z"));
+  let fmt = make(<time-format>, string: "{dd} {mon} {yyyy} {hh}:{MM} {PM} {zone}");
+  assert-equal(compose-time(2030, $july, 4, 16, 0, 0, 0),
+               parse-time("04 Jul 2030 12:00 PM EDT", format: fmt));
+  // Unknown abbreviations are an error rather than a guess.
+  assert-signals(<time-error>, parse-time("04 Jul 2030 12:00 PM XYZ", format: fmt));
+end test;

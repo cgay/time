@@ -117,7 +117,7 @@ define module %time
   use streams,
     import: { <byte>, <stream>, read-to-end, write, write-element };
   use strings,
-    import: { decimal-digit?, string-equal-ic?, whitespace? };
+    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, whitespace? };
   use table-extensions,
     rename: { <case-insensitive-string-table> => <istring-table> };
   use threads,
