@@ -24,7 +24,10 @@ define test test-current-time-matches-system-clock ()
                                now, system-now));
 end test;
 
-// TODO: test non-UTC zone
+define function fixed-zone (offset-seconds :: <integer>) => (zone :: <naive-zone>)
+  make(<naive-zone>, offset-seconds: offset-seconds, name: "test")
+end function;
+
 define test test-compose-time ()
   let t1 = compose-time(1970, $january, 1, 0, 0, 0, 0, zone: $utc);
   assert-equal(0, t1.%microseconds);
@@ -43,9 +46,35 @@ define test test-compose-time ()
 
   assert-signals(<time-error>, compose-time(80_000, $january, 1, 0, 0, 0, 0));
   assert-signals(<time-error>, compose-time(-80_000, $january, 1, 0, 0, 0, 0));
+
+  // In other zones the components are local time. East of UTC, west of UTC, and
+  // offsets that aren't a whole number of hours or minutes.
+  let t6 = compose-time(1970, $january, 1, 5, 30, 0, 0,
+                        zone: fixed-zone(5 * 60 * 60 + 30 * 60));
+  assert-equal(0, t6.%microseconds);
+
+  let t7 = compose-time(1969, $december, 31, 19, 0, 0, 0, zone: fixed-zone(-(5 * 60 * 60)));
+  assert-equal(0, t7.%microseconds);
+
+  let t8 = compose-time(1970, $january, 1, 0, 0, 0, 1, zone: fixed-zone(-(25 * 60 + 21)));
+  assert-equal(1_521_000_001, t8.%microseconds);
+
+  // Converting to UTC may change the day, month, and year.
+  assert-equal(compose-time(2020, $december, 31, 10, 0, 0, 0),
+               compose-time(2021, $january, 1, 0, 0, 0, 0, zone: fixed-zone(14 * 60 * 60)));
+  assert-equal(compose-time(2020, $march, 1, 1, 30, 0, 0),
+               compose-time(2020, $february, 29, 22, 0, 0, 0,
+                            zone: fixed-zone(-(3 * 60 * 60 + 30 * 60))));
+
+  // A named zone uses the offset in effect on the date. (See test-compose-time-aware-zone
+  // for the times that daylight savings time skips or repeats.)
+  let new-york = find-zone("America/New_York");
+  assert-equal(compose-time(2021, $january, 15, 17, 0, 0, 0),
+               compose-time(2021, $january, 15, 12, 0, 0, 0, zone: new-york));
+  assert-equal(compose-time(2021, $july, 15, 16, 0, 0, 0),
+               compose-time(2021, $july, 15, 12, 0, 0, 0, zone: new-york));
 end test;
 
-// TODO: test non-UTC zone
 define test test-time-components ()
   let t1 = make(<time>, microseconds: 0);
   let (#rest c1) = time-components(t1, zone: $utc);
@@ -66,6 +95,37 @@ define test test-time-components ()
   let t5 = make(<time>, microseconds: 18553 * 86_400_000_000);
   let (#rest c5) = time-components(t5, zone: $utc);
   assert-equal(vector(2020, $october, 18, 0, 0, 0, 0, $monday), c5);
+
+  // In other zones the components are local time.
+  local method check-components (time, zone, want)
+          let (#rest got) = time-components(time, zone: zone);
+          assert-equal(want, got, format-to-string("%s in %=", time, zone));
+        end method;
+  check-components($epoch, fixed-zone(5 * 60 * 60 + 30 * 60),
+                   vector(1970, $january, 1, 5, 30, 0, 0, $monday));
+  check-components($epoch, fixed-zone(-(5 * 60 * 60)),
+                   vector(1969, $december, 31, 19, 0, 0, 0, $monday));
+  check-components($epoch, fixed-zone(-(25 * 60 + 21)),
+                   vector(1969, $december, 31, 23, 34, 39, 0, $monday));
+  check-components(t4, fixed-zone(5 * 60 * 60 + 30 * 60),
+                   vector(1970, $january, 1, 5, 29, 59, 999_999, $monday));
+  check-components(compose-time(2020, $december, 31, 10, 0, 0, 0), fixed-zone(14 * 60 * 60),
+                   vector(2021, $january, 1, 0, 0, 0, 0, $monday));
+  check-components(compose-time(2020, $march, 1, 1, 30, 0, 0),
+                   fixed-zone(-(3 * 60 * 60 + 30 * 60)),
+                   vector(2020, $february, 29, 22, 0, 0, 0, $monday));
+
+  // A named zone uses the offset in effect at the time, on both sides of each change.
+  let new-york = find-zone("America/New_York");
+  check-components(compose-time(2021, $march, 14, 6, 59, 59, 999_999), new-york,
+                   vector(2021, $march, 14, 1, 59, 59, 999_999, $monday));
+  check-components(compose-time(2021, $march, 14, 7, 0, 0, 0), new-york,
+                   vector(2021, $march, 14, 3, 0, 0, 0, $monday));
+  // 01:30 happens twice.
+  check-components(compose-time(2021, $november, 7, 5, 30, 0, 0), new-york,
+                   vector(2021, $november, 7, 1, 30, 0, 0, $monday));
+  check-components(compose-time(2021, $november, 7, 6, 30, 0, 0), new-york,
+                   vector(2021, $november, 7, 1, 30, 0, 0, $monday));
 end test;
 
 // Applying a zone offset at the ends of the range doesn't overflow.

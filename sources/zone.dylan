@@ -81,7 +81,7 @@ end class;
 // time.
 define class <naive-zone> (<zone>)
   constant slot %offset-seconds :: <integer>, required-init-keyword: offset-seconds:;
-  constant slot %abbreviation :: <string>?, init-keyword: abbreviation:;
+  constant slot %abbreviation :: <string>? = #f, init-keyword: abbreviation:;
 end class;
 
 define method initialize (zone :: <naive-zone>, #key offset-seconds :: <integer>)

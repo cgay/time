@@ -112,3 +112,10 @@ define test test-compose-time-positive-offsets ()
   assert-equal(compose-time(2000, $june, 1, 0, 10, 0, 0),
                compose-time(2000, $june, 1, 5, 40, 0, 0, zone: zone));
 end test;
+
+// A naive zone made without an abbreviation is known by its name.
+define test test-naive-zone-without-abbreviation ()
+  let zone = make(<naive-zone>, offset-seconds: 3600, name: "Somewhere");
+  assert-equal("Somewhere", zone-abbreviation(zone));
+  assert-no-errors(format-to-string("%=", zone));
+end test;
