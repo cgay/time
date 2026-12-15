@@ -153,3 +153,30 @@ define test test-find-zone-from-environment ()
   try-tz("/etc/hostname", #f);
   try-tz("Nowhere/Special", #f);
 end test;
+
+// Make a directory to use as the root of the file system, containing the file `name`
+// (e.g., "etc/timezone") with `contents`. Returns the root in the form expected by the
+// find-zone-from-* functions.
+define function make-test-root
+    (name :: <string>, contents :: <string>) => (root :: <string>)
+  let root = as(<string>, test-temp-directory());
+  let path = concatenate(root, name);
+  ensure-directories-exist(as(<file-locator>, path));
+  with-open-file (stream = path, direction: #"output", if-exists: #"overwrite")
+    write(stream, contents);
+  end;
+  root
+end function;
+
+define test test-find-zone-from-etc-timezone ()
+  let paris = find-zone("Europe/Paris");
+  let root = make-test-root("etc/timezone", "Europe/Paris\n");
+  assert-equal(paris, find-zone-from-etc-timezone(root));
+  let root = make-test-root("etc/timezone", "# A comment\n\n  Europe/Paris  \n");
+  assert-equal(paris, find-zone-from-etc-timezone(root));
+  let root = make-test-root("etc/timezone", "Nowhere/Special\n");
+  assert-false(find-zone-from-etc-timezone(root));
+  let root = make-test-root("etc/timezone", "");
+  assert-false(find-zone-from-etc-timezone(root));
+  assert-false(find-zone-from-etc-timezone("/no/such/directory/"));
+end test;

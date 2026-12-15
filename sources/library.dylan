@@ -118,7 +118,7 @@ define module %time
     import: { <byte>, <stream>, read-to-end, with-output-to-string, write,
               write-element };
   use strings,
-    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, whitespace? };
+    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, strip, whitespace? };
   use table-extensions,
     rename: { <case-insensitive-string-table> => <istring-table> };
   use threads,
@@ -128,6 +128,7 @@ define module %time
   export
     %microseconds,
     find-zone-from-environment,
+    find-zone-from-etc-timezone,
     <naive-zone>,
     <aware-zone>,
     <subzone>,

@@ -105,9 +105,31 @@ define function load-zone-file
   end
 end function;
 
+// Debian and its derivatives name the zone on the first line of /etc/timezone.
 define function find-zone-from-etc-timezone
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  block (return)
+    for (line in configuration-lines(concatenate(root-directory, "etc/timezone")))
+      return(find-zone(line));
+    end;
+  end
+end function;
+
+// The lines of the configuration file at `path`, without surrounding whitespace, blank
+// lines, or comments. Empty if there is no such file.
+define function configuration-lines
+    (path :: <string>) => (lines :: <sequence>)
+  if (file-exists?(path))
+    let text = with-open-file (stream = path)
+                 read-to-end(stream)
+               end;
+    choose(method (line)
+             ~empty?(line) & line[0] ~== '#'
+           end,
+           map(strip, split(text, '\n')))
+  else
+    #()
+  end
 end function;
 
 define function find-zone-from-etc-sysconfig-clock
