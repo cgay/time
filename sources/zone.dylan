@@ -16,7 +16,7 @@ define sealed generic zone-offset-seconds
 // The offset of `zone` from UTC as a string, e.g., "+00:00" for UTC or "-04:00" for New
 // York in summer. `time` is only used for an `<aware-zone>`, to pick the offset in effect
 // at that time, and defaults to `time-now()`.
-// TODO: what about seconds? Only include them when non-zero?
+// Seconds are only included when the offset isn't a whole number of minutes.
 define sealed generic zone-offset-string
     (zone :: <zone>, #key time) => (offset :: <string>);
 
