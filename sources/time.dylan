@@ -244,7 +244,7 @@ define constant $days-before-month :: <simple-object-vector>
 define function days-from-civil
     (y :: <integer>, m :: <integer>, d :: <integer>) => (days :: <integer>)
   let y = y - if (m <= 2) 1 else 0 end; // year begins March 1 for leap year convenience
-  let era = floor/(if (y >= 0) y else y - 399 end, 400);
+  let era = floor/(y, 400);
   let yoe = y - era * 400;                                         // [0, 399]
   let doy = $days-before-month[m - 1] + d - 1;                     // [0, 365]
   let doe = yoe * 365 + floor/(yoe, 4) - floor/(yoe, 100) + doy;   // [0, 146096]
@@ -359,8 +359,7 @@ define function civil-from-days
     (days :: <integer>) => (year :: <integer>, month :: <integer>, day :: <integer>)
   let z = days + $epoch-days;
   // era = "which 400-year span is `days` in?"
-  let era = floor/(if (z >= 0) z else z - 146096 end,
-                   $days/era);
+  let era = floor/(z, $days/era);
   let doe = z - era * $days/era;
   let yoe = floor/(doe - floor/(doe, 1460) + floor/(doe, 36524) - floor/(doe, 146096),
                    365);

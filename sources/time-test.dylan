@@ -390,3 +390,24 @@ define test test-calendar-round-trip ()
   end;
   assert-equal(0, count, format-to-string("first wrong: %=", first-wrong));
 end test;
+
+// Dates before year 0. The Gregorian calendar repeats every 400 years, which gives the
+// expected values.
+define test test-negative-years ()
+  for (year in #[-1, -43, -99, -100, -399, -400, -401, -1000])
+    for (item in vector(vector($january, 1), vector($march, 1), vector($december, 31)))
+      let (month, day) = apply(values, item);
+      let time = compose-time(year, month, day, 12, 0, 0, 0);
+      // 400 years is too long for one <duration>, so compare microseconds.
+      assert-equal(compose-time(year + 2000, month, day, 12, 0, 0, 0).%microseconds
+                     - 5 * 146097 * 86_400_000_000,
+                   time.%microseconds,
+                   format-to-string("%d-%s-%d", year, month, day));
+      let (y, mon, d) = time-components(time);
+      assert-equal(vector(year, month, day), vector(y, mon, d));
+    end;
+  end;
+  // The day before 0000-01-01 is -0001-12-31.
+  assert-equal(compose-time(0, $january, 1, 0, 0, 0, 0),
+               compose-time(-1, $december, 31, 0, 0, 0, 0) + $day);
+end test;
