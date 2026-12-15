@@ -577,8 +577,8 @@ define method format-duration
       write(stream, if (long?) "0 seconds" else "0s" end);
       return();
     end;
-    // TODO: still haven't decided whether durations can be negative. I think
-    // not. If they can be negative I should probably use truncate/ not floor/.
+    // A negative duration is written as a minus sign followed by its absolute value, so
+    // the divisions below only see positive numbers.
     if (nanos < 0)
       nanos := abs(nanos);
       write-element(stream, '-');
@@ -637,6 +637,7 @@ end method;
 // * Whitespace is optional.
 // * Only integers are allowed.
 // * No requirements on order.
+// * A "-" before the first number negates the whole duration.
 // * Case is ignored on input but always output in lowercase.
 //
 // A ludicrous example: 99w88d77h66m55s44ms33u22n
@@ -705,6 +706,7 @@ define method parse-duration
   // dependency on either of those libraries though.
   let nanos :: <integer> = 0;
   let index :: <integer> = start;
+  let negative? = #f;
   local
     method skip-whitespace (bpos :: <integer>) => (epos :: <integer>)
       iterate loop (i = bpos)
@@ -753,10 +755,16 @@ define method parse-duration
         end
       end
     end method;
+  let first = skip-whitespace(start);
+  if (first < _end & s[first] == '-')
+    negative? := #t;
+    index := first + 1;
+  end;
+  let begin-position = index;
   while (parse-one(index)) end;
-  if (index > start)
+  if (index > begin-position)
     // Found at least one spec.
-    values(make(<duration>, nanoseconds: nanos), index)
+    values(make(<duration>, nanoseconds: if (negative?) - nanos else nanos end), index)
   else
     time-error("no duration found in input at index %d: %=", start, s);
   end

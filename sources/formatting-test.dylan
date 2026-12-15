@@ -208,4 +208,27 @@ define test test-format-time-zone-argument ()
   assert-equal("2021-01-15T07:00:00.0-05:00", formatted(find-zone("America/New_York")));
 end test;
 
+define test test-negative-durations ()
+  local method formatted (nanos, long?)
+          with-output-to-string (s)
+            format-duration(s, make(<duration>, nanoseconds: nanos), long?: long?)
+          end
+        end method,
+        method parsed (string)
+          duration-nanoseconds(parse-duration(string))
+        end method;
+  let ninety-minutes = duration-nanoseconds($hour) + 30 * duration-nanoseconds($minute);
+  assert-equal("-1h30m", formatted(- ninety-minutes, #f));
+  assert-equal("-1 hour 30 minutes", formatted(- ninety-minutes, #t));
+  assert-equal("-1.5 seconds", formatted(-1_500_000_000, #t));
+  // What is written can be read back.
+  assert-equal(- ninety-minutes, parsed("-1h30m"));
+  assert-equal(- ninety-minutes, parsed("-1 hour 30 minutes"));
+  assert-equal(- ninety-minutes, parsed("  - 1h 30m"));
+  // The difference of two times may be negative.
+  assert-equal("-1d", format-to-string("%s", $epoch - ($epoch + $day)));
+  assert-signals(<time-error>, parse-duration("-"));
+  assert-signals(<time-error>, parse-duration("-h"));
+end test;
+
 run-test-application();
