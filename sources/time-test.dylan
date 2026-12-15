@@ -363,3 +363,11 @@ define test test-consecutive-days ()
   end;
   assert-equal(#(), wrong);
 end test;
+
+define test test-day-number ()
+  for (day in vector($monday, $tuesday, $wednesday, $thursday, $friday, $saturday,
+                     $sunday),
+       number from 1)
+    assert-equal(number, day-number(day), day.day-long-name);
+  end;
+end test;

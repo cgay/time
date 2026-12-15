@@ -95,6 +95,7 @@ Each of the following constants is bound to the corresponding instance of
 
    :superclasses: :drm:`<object>`
 
+   :keyword required number: An instance of :drm:`<integer>`.
    :keyword required long-name: An instance of :drm:`<string>`.
    :keyword required short-name: An instance of :drm:`<string>`.
 
@@ -181,6 +182,15 @@ Each of the following constants is bound to the corresponding instance of
 
    :parameter object: An instance of ``{<day> in time}``.
    :value value: An instance of :drm:`<string>`.
+
+.. generic-function:: day-number
+
+   :signature: day-number (object) => (value)
+
+   :parameter object: An instance of :class:`<day>`.
+   :value value: An instance of :drm:`<integer>`.
+
+   The ISO 8601 number of the day, from 1 for Monday to 7 for Sunday.
 
 .. generic-function:: day-short-name
 

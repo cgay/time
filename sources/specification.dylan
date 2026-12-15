@@ -24,6 +24,7 @@ define interface-specification-suite time-specification-suite ()
 
   // Days of the week
   sealed instantiable class <day> (<object>);
+  sealed generic function day-number (<day>) => (<integer>);
   sealed generic function day-long-name (<day>) => (<string>);
   sealed generic function day-short-name (<day>) => (<string>);
   constant $monday :: <day>;
@@ -100,6 +101,7 @@ ignore(time-specification-suite);
 define sideways method make-test-instance
     (class == <day>) => (day :: <day>)
   make(<day>,
+       number: 1,
        long-name: "Today",
        short-name: "2day")
 end method;

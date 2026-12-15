@@ -43,6 +43,7 @@ define module time
 
     // Days of the week
     <day>,
+    day-number,
     day-long-name,
     day-short-name,
     $monday, $tuesday, $wednesday, $thursday, $friday, $saturday, $sunday,

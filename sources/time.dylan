@@ -416,12 +416,14 @@ end method;
 
 // --- Days of the week ---
 
-// TODO: do we need day-number => 1..7? 0..6? (no standard)
+// day-number returns the ISO 8601 number of the day: Monday = 1 through Sunday = 7.
+define sealed generic day-number (d :: <day>) => (n :: <integer>);
 define sealed generic day-long-name (d :: <day>) => (name :: <string>);
 define sealed generic day-short-name (d :: <day>) => (name :: <string>);
 define sealed generic parse-day (name :: <string>) => (day :: <day>);
 
 define sealed class <day> (<object>)
+  constant slot day-number :: <integer>, required-init-keyword: number:;
   constant slot day-long-name :: <string>, required-init-keyword: long-name:;
   constant slot day-short-name :: <string>, required-init-keyword: short-name:;
 end class;
@@ -436,13 +438,13 @@ define method print-object (day :: <day>, stream :: <stream>) => ()
   end;
 end method;
 
-define constant $monday    :: <day> = make(<day>, short-name: "Mon", long-name: "Monday");
-define constant $tuesday   :: <day> = make(<day>, short-name: "Tue", long-name: "Tuesday");
-define constant $wednesday :: <day> = make(<day>, short-name: "Wed", long-name: "Wednesday");
-define constant $thursday  :: <day> = make(<day>, short-name: "Thu", long-name: "Thursday");
-define constant $friday    :: <day> = make(<day>, short-name: "Fri", long-name: "Friday");
-define constant $saturday  :: <day> = make(<day>, short-name: "Sat", long-name: "Saturday");
-define constant $sunday    :: <day> = make(<day>, short-name: "Sun", long-name: "Sunday");
+define constant $monday    :: <day> = make(<day>, number: 1, short-name: "Mon", long-name: "Monday");
+define constant $tuesday   :: <day> = make(<day>, number: 2, short-name: "Tue", long-name: "Tuesday");
+define constant $wednesday :: <day> = make(<day>, number: 3, short-name: "Wed", long-name: "Wednesday");
+define constant $thursday  :: <day> = make(<day>, number: 4, short-name: "Thu", long-name: "Thursday");
+define constant $friday    :: <day> = make(<day>, number: 5, short-name: "Fri", long-name: "Friday");
+define constant $saturday  :: <day> = make(<day>, number: 6, short-name: "Sat", long-name: "Saturday");
+define constant $sunday    :: <day> = make(<day>, number: 7, short-name: "Sun", long-name: "Sunday");
 
 define constant $days-of-week :: <simple-object-vector>
   = vector($monday, $tuesday, $wednesday, $thursday, $friday, $saturday, $sunday);
