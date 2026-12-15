@@ -197,4 +197,15 @@ define test test-format-eras ()
   assert-signals(<time-error>, parse-time("2021-03-15 XX +0000", format: fmt));
 end test;
 
+define test test-format-time-zone-argument ()
+  let time = compose-time(2021, $january, 15, 12, 0, 0, 0);
+  local method formatted (zone)
+          with-output-to-string (s)
+            format-time(s, $rfc3339, time, zone: zone)
+          end
+        end method;
+  assert-equal("2021-01-15T12:00:00.0Z", formatted($utc));
+  assert-equal("2021-01-15T07:00:00.0-05:00", formatted(find-zone("America/New_York")));
+end test;
+
 run-test-application();

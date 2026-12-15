@@ -278,9 +278,6 @@ define constant $rfc3339-milliseconds :: <time-format>
 define constant $rfc3339-microseconds :: <time-format>
   = make(<time-format>, string: "{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{micros}{offset:Z}");
 
-// TODO: these both format with "Z" for the offset:
-//   format-time(s1, $rfc3339, t2, zone: $utc)
-//   format-time(s1, $rfc3339, t2, zone: find-zone("US/Eastern"))
 define /* inline */ method format-time
     (stream :: <stream>, fmt :: <time-format>, time :: <time>, #key zone :: <zone>?)
  => ()
