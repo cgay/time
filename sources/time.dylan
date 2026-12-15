@@ -4,7 +4,9 @@ Synopsis: Time and duration implementations (because they're somewhat intertwine
 // --- <time> and its generic functions ---
 
 
-// A <time> represents an instant in UTC time, to microsecond precision.
+// A <time> represents an instant in UTC time, to microsecond precision, between
+// $minimum-time and $maximum-time. Times are immutable. They can be compared with each
+// other, and have durations added to and subtracted from them.
 define sealed primary class <time> (<object>)
   // Number of microseconds since the epoch, 1970-01-01T00:00:00Z. May be positive or
   // negative.
@@ -33,12 +35,14 @@ define sealed generic as-unix-time
 // (e.g., logging?), provide an API that allows them to be reinitialized from the current
 // time or from another `<time>` without any additional allocation.
 
-// Returns the current time provided by the system's realtime clock.
+// Returns the current time provided by the system's realtime clock, truncated to
+// microseconds. That clock can be set, so it shouldn't be used to measure elapsed time.
 define sealed generic time-now () => (t :: <time>);
 
-// Decompose `t` into its component parts for presentation. If `zone` is
-// provided (it defaults to UTC) the returned values have had the appropriate
-// zone offset applied.
+// Decompose `t` into its component parts for presentation: the date and time of day that
+// clocks in `zone` (UTC by default) show at that instant, using the offset the zone has
+// then. Months and days of the month count from 1, hours are 0 to 23, and the day of the
+// week is that of the local date.
 define sealed generic time-components
     (t :: <time>, #key zone)
  => (year :: <integer>, month :: <month>, day-of-month :: <integer>,
@@ -48,6 +52,9 @@ define sealed generic time-components
 // Create a time from the given components as interpreted for the given
 // `zone`, which defaults to UTC. See `local-to-time` for what happens when the
 // components name a time that is skipped or repeated by a change in the zone's offset.
+// The components are not range checked; one that is out of range carries into the next
+// larger unit (day 30 of February 2021 is March 2, and hour 25 is 01:00 the next day).
+// Signals <time-error> if the result is out of the range of <time>.
 define sealed generic compose-time
     (year :: <integer>, month :: <month>, day :: <integer>,
      hour :: <integer>, minute :: <integer>, second :: <integer>,
@@ -64,7 +71,8 @@ define sealed generic parse-time
 // Round `t` to a multiple of `d` since the epoch, in UTC. `round-time` goes to the
 // nearest multiple, or the later one if `t` is halfway between two, and `truncate-time`
 // goes to the latest multiple that isn't after `t`. `d` is truncated to whole
-// microseconds, and must be at least one.
+// microseconds, and must be at least one. <time-error> is signaled if it isn't, or if the
+// result is out of the range of <time>.
 define sealed generic round-time (t :: <time>, d :: <duration>) => (t :: <time>);
 define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <time>);
 

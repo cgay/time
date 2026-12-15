@@ -14,7 +14,9 @@ define constant <zone>? = false-or(<zone>);
 
 // --- Errors ---
 
-// Errors explicitly signaled by this library are instances of <time-error>.
+// Errors signaled by this library about times, durations, zones, and the strings that
+// name them are instances of <time-error>. Errors from other libraries, such as
+// arithmetic overflow or file system errors, are not converted to it.
 define class <time-error> (<simple-error>) end;
 
 define function time-error(msg :: <string>, #rest format-args)

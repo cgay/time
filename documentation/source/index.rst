@@ -34,57 +34,258 @@ You have been warned. Enjoy!
 Reference
 =========
 
-Each of the following constants is bound to the corresponding instance of
-:class:`<month>`.
+Everything here is exported from the ``time`` module.
 
-.. constant:: $january
-.. constant:: $february
-.. constant:: $march
-.. constant:: $april
-.. constant:: $may
-.. constant:: $june
-.. constant:: $july
-.. constant:: $august
-.. constant:: $september
-.. constant:: $october
-.. constant:: $november
-.. constant:: $december
+Times
+-----
 
-Each of the following constants is bound to the corresponding length of a
-:class:`<duration>`. (Caveat emptor etc etc)
+A time is an instant, independent of any time zone. Zones only come into it when
+a time is built from, or broken into, a date and a time of day (see
+:func:`compose-time`, :func:`time-components`, and :func:`format-time`).
+Calendar dates are in the Gregorian calendar, extended back before its
+introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 
-.. constant:: $week
-.. constant:: $day
-.. constant:: $hour
-.. constant:: $minute
-.. constant:: $second
-.. constant:: $millisecond
-.. constant:: $microsecond
-.. constant:: $nanosecond
+.. code-block:: dylan
 
-Each of the following constants is bound to the corresponding instance of
-:class:`<day>`.
+   let t = compose-time(2024, $july, 4, 12, 30, 0, 0);  // UTC
+   let later = t + 90 * $minute;                        // 14:00 the same day
+   let d :: <duration> = later - t;                     // 90 minutes
+   later > t                                            // => #t
 
-.. constant:: $monday
-.. constant:: $tuesday
-.. constant:: $wednesday
-.. constant:: $thursday
-.. constant:: $friday
-.. constant:: $saturday
-.. constant:: $sunday
+.. class:: <time-error>
 
-Each of the following constants is an instance of :class:`<time-format>`.
+   :superclasses: :drm:`<simple-error>`
 
-.. constant:: $rfc3339
-.. constant:: $rfc3339-microseconds
-.. constant:: $rfc3339-milliseconds
+   The class of the errors that this library signals about times, durations,
+   zones, and the strings that name them, including its subclasses for
+   unreadable time zone files. Errors from other libraries are not converted to
+   it: for example, ``<duration>`` arithmetic that overflows signals an
+   arithmetic overflow error, and passing a zone file that can't be opened to
+   :func:`load-tzif-file` signals a file system error.
 
-Each of the following constants is bound to the corresponding instance of
-:class:`<time>`.
+.. class:: <time>
+   :primary:
+
+   :superclasses: :drm:`<object>`
+
+   :keyword required microseconds: An instance of :drm:`<integer>`, the number
+      of microseconds since 1970-01-01T00:00:00Z. May be negative.
+
+   An instant in UTC time, with microsecond precision, from
+   :const:`$minimum-time` (-2\ :sup:`61` microseconds from the epoch) to
+   :const:`$maximum-time` (2\ :sup:`61` - 1), which is about 73,000 years
+   either side of 1970. An operation whose result would be outside of that
+   range signals :class:`<time-error>`.
+
+   As in Unix time, leap seconds aren't counted: every day has 86,400 seconds.
+
+   Times are immutable. Usually one is made with :func:`time-now`,
+   :func:`compose-time`, or :func:`parse-time` rather than with ``make``.
+
+   **Comparison.** ``=``, ``<``, and the operators defined in terms of them
+   (``>``, ``<=``, ``>=``, ``~=``, ``min``, ``max``) compare instants.
+
+   **Arithmetic.** ``t + d``, ``d + t``, and ``t - d`` return the time a
+   :class:`<duration>` *d* after or before *t*. *d* is truncated toward zero to
+   whole microseconds, so ``(t + d) - d = t``. A day is always 24 hours here:
+   adding :const:`$day` to a time doesn't keep the local time of day across a
+   daylight savings transition.
+
+   ``t1 - t2`` returns the :class:`<duration>` from *t2* to *t1*, which is
+   negative if *t1* is the earlier one. Signals :class:`<time-error>` if the two
+   are too far apart for a :class:`<duration>`, which is a bit over 73 years.
+
+   Printing a time with ``format("%s", t)`` or ``print`` writes it in UTC in the
+   :const:`$rfc3339` format.
 
 .. constant:: $epoch
+
+   The :class:`<time>` 1970-01-01T00:00:00Z, from which times are counted.
+
 .. constant:: $minimum-time
+
+   The earliest :class:`<time>`, -2\ :sup:`61` microseconds from
+   :const:`$epoch`.
+
 .. constant:: $maximum-time
+
+   The latest :class:`<time>`, 2\ :sup:`61` - 1 microseconds from
+   :const:`$epoch`.
+
+.. generic-function:: time-now
+
+   :signature: time-now () => (t)
+
+   :value t: An instance of :class:`<time>`.
+
+   The current time according to the system's realtime clock, truncated to
+   microseconds. This clock can be set, so it may jump forward or backward;
+   don't rely on it to measure elapsed time. The library has no monotonic clock.
+
+.. generic-function:: compose-time
+
+   :signature: compose-time (year month day hour minute second microsecond #key zone) => (t)
+
+   :parameter year: An instance of :drm:`<integer>`.
+   :parameter month: An instance of :class:`<month>`.
+   :parameter day: An instance of :drm:`<integer>`.
+   :parameter hour: An instance of :drm:`<integer>`.
+   :parameter minute: An instance of :drm:`<integer>`.
+   :parameter second: An instance of :drm:`<integer>`.
+   :parameter microsecond: An instance of :drm:`<integer>`.
+   :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
+   :value t: An instance of :class:`<time>`.
+
+   The time at which clocks in *zone* show the given date and time of day.
+
+   The components are **not** range checked. One that is out of range carries
+   into the next larger unit: day 30 of February 2021 is March 2, day 0 of March
+   is the last day of February, and hour 25 is 01:00 the following day. Use
+   :func:`parse-time` to reject invalid dates. Signals :class:`<time-error>` if
+   the result is out of the range of :class:`<time>`.
+
+   The zone's offset on that date is used. When an offset change skips local
+   times (e.g., the start of daylight savings time) or repeats them (the end of
+   it), the offset in effect before the change is used. So a skipped time is
+   moved forward by the length of the gap (02:30 becomes 03:30), and a repeated
+   time means the first of the two. :func:`parse-time` does the same.
+
+   .. code-block:: dylan
+
+      let ny = find-zone("America/New_York");
+      compose-time(2024, $march, 10, 2, 30, 0, 0, zone: ny)
+      // => 2024-03-10T07:30:00.0Z, which is 03:30 in New York
+
+.. generic-function:: time-components
+
+   :signature: time-components (t #key zone) => (year month day hour minute second microsecond day-of-week)
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
+   :value year: An instance of :drm:`<integer>`.
+   :value month: An instance of :class:`<month>`.
+   :value day: An instance of :drm:`<integer>`, from 1.
+   :value hour: An instance of :drm:`<integer>`, 0 to 23.
+   :value minute: An instance of :drm:`<integer>`, 0 to 59.
+   :value second: An instance of :drm:`<integer>`, 0 to 59.
+   :value microsecond: An instance of :drm:`<integer>`, 0 to 999,999.
+   :value day-of-week: An instance of :class:`<day>`.
+
+   The date and time of day that clocks in *zone* show at the time *t*, using
+   the offset the zone has at that instant. The day of the week is that of the
+   local date.
+
+   .. code-block:: dylan
+
+      let (year, month, day, hour) = time-components(time-now(), zone: local-time-zone());
+
+.. generic-function:: as-unix-time
+
+   :signature: as-unix-time (t) => (seconds microseconds)
+
+   :parameter t: An instance of :class:`<time>`.
+   :value seconds: An instance of :drm:`<integer>`.
+   :value microseconds: An instance of :drm:`<integer>`.
+
+   *t* as a Unix time: the whole seconds since the epoch, rounded toward the
+   past, and the microseconds (0 to 999,999) after that second. So one
+   microsecond before the epoch is ``values(-1, 999999)``. To go the other way:
+
+   .. code-block:: dylan
+
+      make(<time>, microseconds: seconds * 1_000_000 + microseconds)
+
+.. generic-function:: round-time
+
+   :signature: round-time (t d) => (rounded)
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value rounded: An instance of :class:`<time>`.
+
+   The multiple of *d* since the epoch, in UTC, nearest to *t*, or the later one
+   if *t* is halfway between two. *d* is truncated to whole microseconds and must
+   then be at least one, or :class:`<time-error>` is signaled. It is also
+   signaled if the result is out of the range of :class:`<time>`.
+
+   Rounding is done in UTC, so rounding to :const:`$day` gives midnight UTC, not
+   local midnight. Multiples of :const:`$week` fall on Thursdays, as the epoch
+   did.
+
+   .. code-block:: dylan
+
+      round-time(parse-time("2024-05-05T12:34:56.5Z"), $minute)  // 12:35:00
+
+.. generic-function:: truncate-time
+
+   :signature: truncate-time (t d) => (truncated)
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value truncated: An instance of :class:`<time>`.
+
+   Like :func:`round-time`, with the same restrictions, but returns the latest
+   multiple of *d* that isn't after *t*, also for times before the epoch.
+
+.. constant:: $january
+
+.. constant:: $february
+
+.. constant:: $march
+
+.. constant:: $april
+
+.. constant:: $may
+
+.. constant:: $june
+
+.. constant:: $july
+
+.. constant:: $august
+
+.. constant:: $september
+
+.. constant:: $october
+
+.. constant:: $november
+
+.. constant:: $december
+
+.. constant:: $week
+
+.. constant:: $day
+
+.. constant:: $hour
+
+.. constant:: $minute
+
+.. constant:: $second
+
+.. constant:: $millisecond
+
+.. constant:: $microsecond
+
+.. constant:: $nanosecond
+
+.. constant:: $monday
+
+.. constant:: $tuesday
+
+.. constant:: $wednesday
+
+.. constant:: $thursday
+
+.. constant:: $friday
+
+.. constant:: $saturday
+
+.. constant:: $sunday
+
+.. constant:: $rfc3339
+
+.. constant:: $rfc3339-microseconds
+
+.. constant:: $rfc3339-milliseconds
 
 .. constant:: $utc
 
@@ -117,11 +318,6 @@ Each of the following constants is bound to the corresponding instance of
    :keyword required number: An instance of :drm:`<integer>`.
    :keyword required short-name: An instance of :drm:`<string>`.
 
-.. class:: <time-error>
-
-   :superclasses: :drm:`<simple-error>`
-
-
 .. class:: <time-format>
 
    :superclasses: :drm:`<object>`
@@ -136,68 +332,12 @@ Each of the following constants is bound to the corresponding instance of
    an era instead, use ``{yoe}``, the year of the era, with ``{AD}`` or ``{BC}``
    (which both write AD or BC), or with ``{CE}`` or ``{BCE}``.
 
-.. class:: <time>
-   :primary:
-
-   :superclasses: :drm:`<object>`
-
-   :keyword required microseconds: An instance of :drm:`<integer>`, the number
-      of microseconds since 1970-01-01T00:00:00Z. May be negative.
-
-   An instant in UTC time, with microsecond precision, from
-   :const:`$minimum-time` (-2\ :sup:`61` microseconds from the epoch) to
-   :const:`$maximum-time` (2\ :sup:`61` - 1), which is about 73,000 years
-   either side of 1970. Creating a time outside of that range signals
-   :class:`<time-error>`.
-
-   As in Unix time, leap seconds aren't counted: every day has 86,400 seconds.
-
-   When a :class:`<duration>` is added to or subtracted from a time the duration
-   is truncated toward zero to whole microseconds.
-
-   Subtracting one time from another, ``t1 - t2``, returns the
-   :class:`<duration>` from *t2* to *t1*, which is negative if *t1* is the
-   earlier one. Signals :class:`<time-error>` if the two are too far apart to be
-   represented by a :class:`<duration>`, which is a bit over 73 years.
-
 .. class:: <zone>
    :abstract:
 
    :superclasses: :drm:`<object>`
 
    :keyword required name: An instance of :drm:`<string>`.
-
-.. generic-function:: as-unix-time
-
-   :signature: as-unix-time (t) => (seconds microseconds)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value seconds: An instance of :drm:`<integer>`.
-   :value microseconds: An instance of :drm:`<integer>`.
-
-   *t* as a Unix time: the whole seconds since the epoch, rounded toward the
-   past, and the microseconds (0 to 999,999) after that second.
-
-.. generic-function:: compose-time
-
-   :signature: compose-time (y mon d h min sec microsecond zone) => (_)
-
-   :parameter y: An instance of :drm:`<integer>`.
-   :parameter mon: An instance of :class:`<month>`.
-   :parameter d: An instance of :drm:`<integer>`.
-   :parameter h: An instance of :drm:`<integer>`.
-   :parameter min: An instance of :drm:`<integer>`.
-   :parameter sec: An instance of :drm:`<integer>`.
-   :parameter microsecond: An instance of :drm:`<integer>`.
-   :parameter zone: An instance of :class:`<zone>`.
-   :value _: An instance of :class:`<time>`.
-
-   The components are read as local time in *zone*, using the zone's offset on
-   that date. When an offset change skips local times (e.g., the start of
-   daylight savings time) or repeats them (the end of it), the offset in effect
-   before the change is used. So a skipped time is moved forward by the length
-   of the gap (02:30 becomes 03:30), and a repeated time means the first of the
-   two. :func:`parse-time` does the same.
 
 .. generic-function:: day-long-name
 
@@ -335,124 +475,6 @@ Each of the following constants is bound to the corresponding instance of
 
    Fractional seconds may have up to nine digits but are truncated to
    microseconds.
-
-.. generic-function:: round-time
-
-   :signature: round-time (t d) => (rounded)
-
-   :parameter t: An instance of :class:`<time>`.
-   :parameter d: An instance of :class:`<duration>`.
-   :value rounded: An instance of :class:`<time>`.
-
-   The multiple of *d* since the epoch, in UTC, nearest to *t*, or the later one
-   if *t* is halfway between two. *d* is truncated to whole microseconds and must
-   be at least one, or :class:`<time-error>` is signaled. Note that multiples of
-   :const:`$week` fall on Thursdays, as the epoch did.
-
-.. generic-function:: truncate-time
-
-   :signature: truncate-time (t d) => (truncated)
-
-   :parameter t: An instance of :class:`<time>`.
-   :parameter d: An instance of :class:`<duration>`.
-   :value truncated: An instance of :class:`<time>`.
-
-   Like :func:`round-time` but returns the latest multiple of *d* that isn't
-   after *t*.
-
-.. generic-function:: time-components
-
-   :signature: time-components (t #key zone) => (y mon d h min sec microsecond zone dow)
-
-   :parameter t: An instance of :class:`<time>`.
-   :parameter #key zone: An instance of :const:`<zone>?`.
-   :value y: An instance of :drm:`<integer>`.
-   :value mon: An instance of :class:`<month>`.
-   :value d: An instance of :drm:`<integer>`.
-   :value h: An instance of :drm:`<integer>`.
-   :value min: An instance of :drm:`<integer>`.
-   :value sec: An instance of :drm:`<integer>`.
-   :value microsecond: An instance of :drm:`<integer>`.
-   :value zone: An instance of :class:`<zone>`.
-   :value dow: An instance of :class:`<day>`.
-
-.. generic-function:: time-day-of-month
-
-   :signature: time-day-of-month (t) => (day-of-month)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value day-of-month: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-day-of-week
-
-   :signature: time-day-of-week (t) => (_)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value _: An instance of :class:`<day>`.
-
-.. generic-function:: time-hour
-
-   :signature: time-hour (t) => (hour)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value hour: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-in-zone
-
-   :signature: time-in-zone (t zone) => (t2)
-
-   :parameter t: An instance of :class:`<time>`.
-   :parameter zone: An instance of :class:`<zone>`.
-   :value t2: An instance of :class:`<time>`.
-
-.. generic-function:: time-minute
-
-   :signature: time-minute (t) => (minute)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value minute: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-month
-
-   :signature: time-month (t) => (month)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value month: An instance of :class:`<month>`.
-
-.. generic-function:: time-nanosecond
-
-   :signature: time-nanosecond (t) => (nanosecond)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value nanosecond: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-now
-
-   :signature: time-now (#key zone) => (t)
-
-   :parameter #key zone: An instance of :class:`<zone>`.
-   :value t: An instance of :class:`<time>`.
-
-.. generic-function:: time-second
-
-   :signature: time-second (t) => (second)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value second: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-year
-
-   :signature: time-year (t) => (year)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value year: An instance of :drm:`<integer>`.
-
-.. generic-function:: time-zone
-
-   :signature: time-zone (t) => (zone)
-
-   :parameter t: An instance of :class:`<time>`.
-   :value zone: An instance of :class:`<zone>`.
 
 .. generic-function:: zone-abbreviation
 
