@@ -50,7 +50,8 @@ end function;
 // A <subzone> represents the values for a timezone over a period of time
 // starting at subzone-start-time and ending when a newer <subzone> shadows it.
 define class <subzone> (<object>)
-  // This can probably just be a number of minutes or seconds. TODO
+  // A <time> is itself a single number of microseconds. The offset is a number of seconds
+  // since that is what TZif files have, and some old offsets aren't whole minutes.
   constant slot subzone-start-time :: <time>, required-init-keyword: start-time:;
   constant slot subzone-offset-seconds :: <integer>, required-init-keyword: offset-seconds:;
   constant slot subzone-abbrev :: <string>, required-init-keyword: abbrev:;
