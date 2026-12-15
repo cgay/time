@@ -391,10 +391,10 @@ define method time-components
   let (hour, micros) = floor/(micros, $micros/hour);
   let (minute, micros) = floor/(micros, $micros/minute);
   let (second, micro) = floor/(micros, $micros/second);
-  // Note: we return the zone to mirror encode-time.
+  // The day of the week is that of the local date. 1970-01-01 was a Thursday, which is
+  // at index 3 of $days-of-week.
   values(year, month, day, hour, minute, second, micro,
-         // TODO: day of week
-         $monday)
+         $days-of-week[modulo(days + 3, 7)])
 end method;
 
 
@@ -440,6 +440,9 @@ define constant $thursday  :: <day> = make(<day>, short-name: "Thu", long-name: 
 define constant $friday    :: <day> = make(<day>, short-name: "Fri", long-name: "Friday");
 define constant $saturday  :: <day> = make(<day>, short-name: "Sat", long-name: "Saturday");
 define constant $sunday    :: <day> = make(<day>, short-name: "Sun", long-name: "Sunday");
+
+define constant $days-of-week :: <simple-object-vector>
+  = vector($monday, $tuesday, $wednesday, $thursday, $friday, $saturday, $sunday);
 
 define method parse-day (name :: <string>) => (d :: <day>)
   element($short-name-to-day, name, default: #f)

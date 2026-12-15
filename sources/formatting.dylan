@@ -117,7 +117,7 @@ define table $time-format-map :: <string-table>
       "offset:Z" => pair(#"offset", rcurry(format-zone-offset, colon?: #t, utc-name: "Z")), // Z or +02:00
 
       "day"     => pair(#"day-of-week", format-short-weekday),
-      "weekday" => pair(#"day-of-wook", format-long-weekday),
+      "weekday" => pair(#"day-of-week", format-long-weekday),
      };
 
 define function format-micros-with-minimum-digits

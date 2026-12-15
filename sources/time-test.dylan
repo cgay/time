@@ -78,23 +78,23 @@ end test;
 define test test-time-components ()
   let t1 = make(<time>, microseconds: 0);
   let (#rest c1) = time-components(t1, zone: $utc);
-  assert-equal(vector(1970, $january, 1, 0, 0, 0, 0, $monday), c1);
+  assert-equal(vector(1970, $january, 1, 0, 0, 0, 0, $thursday), c1);
 
   let t2 = make(<time>, microseconds: 90_061_000_001);
   let (#rest c2) = time-components(t2, zone: $utc);
-  assert-equal(vector(1970, $january, 2, 1, 1, 1, 1, $monday), c2);
+  assert-equal(vector(1970, $january, 2, 1, 1, 1, 1, $friday), c2);
 
   let t3 = make(<time>, microseconds: -86_399_999_999);
   let (#rest c3) = time-components(t3, zone: $utc);
-  assert-equal(vector(1969, $december, 31, 0, 0, 0, 1, $monday), c3);
+  assert-equal(vector(1969, $december, 31, 0, 0, 0, 1, $wednesday), c3);
 
   let t4 = make(<time>, microseconds: -1);
   let (#rest c4) = time-components(t4, zone: $utc);
-  assert-equal(vector(1969, $december, 31, 23, 59, 59, 999_999, $monday), c4);
+  assert-equal(vector(1969, $december, 31, 23, 59, 59, 999_999, $wednesday), c4);
 
   let t5 = make(<time>, microseconds: 18553 * 86_400_000_000);
   let (#rest c5) = time-components(t5, zone: $utc);
-  assert-equal(vector(2020, $october, 18, 0, 0, 0, 0, $monday), c5);
+  assert-equal(vector(2020, $october, 18, 0, 0, 0, 0, $sunday), c5);
 
   // In other zones the components are local time.
   local method check-components (time, zone, want)
@@ -102,30 +102,67 @@ define test test-time-components ()
           assert-equal(want, got, format-to-string("%s in %=", time, zone));
         end method;
   check-components($epoch, fixed-zone(5 * 60 * 60 + 30 * 60),
-                   vector(1970, $january, 1, 5, 30, 0, 0, $monday));
+                   vector(1970, $january, 1, 5, 30, 0, 0, $thursday));
   check-components($epoch, fixed-zone(-(5 * 60 * 60)),
-                   vector(1969, $december, 31, 19, 0, 0, 0, $monday));
+                   vector(1969, $december, 31, 19, 0, 0, 0, $wednesday));
   check-components($epoch, fixed-zone(-(25 * 60 + 21)),
-                   vector(1969, $december, 31, 23, 34, 39, 0, $monday));
+                   vector(1969, $december, 31, 23, 34, 39, 0, $wednesday));
   check-components(t4, fixed-zone(5 * 60 * 60 + 30 * 60),
-                   vector(1970, $january, 1, 5, 29, 59, 999_999, $monday));
+                   vector(1970, $january, 1, 5, 29, 59, 999_999, $thursday));
   check-components(compose-time(2020, $december, 31, 10, 0, 0, 0), fixed-zone(14 * 60 * 60),
-                   vector(2021, $january, 1, 0, 0, 0, 0, $monday));
+                   vector(2021, $january, 1, 0, 0, 0, 0, $friday));
   check-components(compose-time(2020, $march, 1, 1, 30, 0, 0),
                    fixed-zone(-(3 * 60 * 60 + 30 * 60)),
-                   vector(2020, $february, 29, 22, 0, 0, 0, $monday));
+                   vector(2020, $february, 29, 22, 0, 0, 0, $saturday));
 
   // A named zone uses the offset in effect at the time, on both sides of each change.
   let new-york = find-zone("America/New_York");
   check-components(compose-time(2021, $march, 14, 6, 59, 59, 999_999), new-york,
-                   vector(2021, $march, 14, 1, 59, 59, 999_999, $monday));
+                   vector(2021, $march, 14, 1, 59, 59, 999_999, $sunday));
   check-components(compose-time(2021, $march, 14, 7, 0, 0, 0), new-york,
-                   vector(2021, $march, 14, 3, 0, 0, 0, $monday));
+                   vector(2021, $march, 14, 3, 0, 0, 0, $sunday));
   // 01:30 happens twice.
   check-components(compose-time(2021, $november, 7, 5, 30, 0, 0), new-york,
-                   vector(2021, $november, 7, 1, 30, 0, 0, $monday));
+                   vector(2021, $november, 7, 1, 30, 0, 0, $sunday));
   check-components(compose-time(2021, $november, 7, 6, 30, 0, 0), new-york,
-                   vector(2021, $november, 7, 1, 30, 0, 0, $monday));
+                   vector(2021, $november, 7, 1, 30, 0, 0, $sunday));
+end test;
+
+// Days of the week. The expected values are those given by GNU date.
+define test test-day-of-week ()
+  for (item in vector(// A whole week, starting with the epoch.
+                      vector(1970, $january, 1, $thursday),
+                      vector(1970, $january, 2, $friday),
+                      vector(1970, $january, 3, $saturday),
+                      vector(1970, $january, 4, $sunday),
+                      vector(1970, $january, 5, $monday),
+                      vector(1970, $january, 6, $tuesday),
+                      vector(1970, $january, 7, $wednesday),
+                      // Before 1970.
+                      vector(1969, $december, 31, $wednesday),
+                      vector(1969, $july, 20, $sunday),
+                      vector(1900, $january, 1, $monday),
+                      // Leap days.
+                      vector(1600, $february, 29, $tuesday),
+                      vector(2000, $february, 29, $tuesday),
+                      vector(2024, $february, 29, $thursday)))
+    let (year, month, day, want) = apply(values, item);
+    // The first and last instants of the day.
+    for (time in vector(compose-time(year, month, day, 0, 0, 0, 0),
+                        compose-time(year, month, day, 23, 59, 59, 999_999)))
+      let (#rest components) = time-components(time);
+      assert-equal(want, components[7], format-to-string("%s", time));
+    end;
+  end;
+  // The {day} and {weekday} format directives, in the zone's local date.
+  let time = compose-time(2024, $february, 29, 23, 0, 0, 0);
+  local method formatted (zone)
+          with-output-to-string (s)
+            format-time(s, "{day} {weekday}", time, zone: zone)
+          end
+        end method;
+  assert-equal("Thu Thursday", formatted($utc));
+  assert-equal("Fri Friday", formatted(fixed-zone(2 * 60 * 60)));
 end test;
 
 // Applying a zone offset at the ends of the range doesn't overflow.
