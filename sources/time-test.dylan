@@ -141,6 +141,36 @@ define test test-time-minus-time ()
               message);
 end test;
 
+define test test-duration-< ()
+  local method duration (nanoseconds)
+          make(<duration>, nanoseconds: nanoseconds)
+        end method;
+  // Less, and therefore also greater.
+  assert-true($second < $minute);
+  assert-true($minute > $second);
+  assert-false($minute < $second);
+  assert-false($second > $minute);
+  assert-true($nanosecond < $microsecond);
+  // Equal.
+  assert-false($hour < duration(duration-nanoseconds($hour)));
+  assert-false($hour > duration(duration-nanoseconds($hour)));
+  assert-true($hour <= $hour);
+  assert-true($hour >= $hour);
+  // Negative.
+  assert-true(duration(-1) < duration(0));
+  assert-true(duration(-2) < duration(-1));
+  assert-true(duration(-1) < duration(1));
+  assert-false(duration(-1) < duration(-2));
+  assert-false(duration(1) < duration(-1));
+  // Comparing the difference between two times.
+  let t = compose-time(2030, $july, 4, 16, 0, 0, 0);
+  assert-true((t + $minute) - t < $hour);
+  assert-true((t + $day) - t > $hour);
+  assert-false((t + $hour) - t < $hour);
+  assert-false((t + $hour) - t > $hour);
+  assert-true(t - (t + $day) < $hour);
+end test;
+
 define test test-time-= ()
   // Two times with the same UTC seconds and nanoseconds should be equal.
   let t1 = time-now();

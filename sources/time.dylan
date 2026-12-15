@@ -144,7 +144,7 @@ define method \< (t1 :: <time>, t2 :: <time>) => (_ :: <boolean>)
 end;
 
 define method \< (d1 :: <duration>, d2 :: <duration>) => (_ :: <boolean>)
-  // TODO
+  d1.duration-nanoseconds < d2.duration-nanoseconds
 end method;
 
 
