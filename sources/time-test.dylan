@@ -419,3 +419,29 @@ define test test-leap-seconds-not-counted ()
   assert-equal(compose-time(2017, $january, 1, 0, 0, 0, 0),
                compose-time(2016, $december, 31, 23, 59, 60, 0));
 end test;
+
+define test test-round-and-truncate-time ()
+  local method at (hour, minute, second, micro)
+          compose-time(2021, $july, 4, hour, minute, second, micro)
+        end method;
+  let t = at(10, 29, 59, 999_999);
+  assert-equal(at(10, 0, 0, 0), truncate-time(t, $hour));
+  assert-equal(at(10, 0, 0, 0), round-time(t, $hour));
+  // Halfway goes to the later time.
+  assert-equal(at(11, 0, 0, 0), round-time(at(10, 30, 0, 0), $hour));
+  assert-equal(at(10, 30, 0, 0), round-time(t, $minute));
+  assert-equal(at(10, 0, 0, 0), truncate-time(at(10, 0, 0, 0), $hour));
+  assert-equal(t, truncate-time(t, $microsecond));
+  // Before the epoch.
+  let early = $epoch - $second;
+  assert-equal($epoch - $minute, truncate-time(early, $minute));
+  assert-equal($epoch, round-time(early, $minute));
+  assert-equal($thursday, begin
+                            let (#rest c) = time-components(truncate-time(t, $week));
+                            c[7]
+                          end);
+  assert-signals(<time-error>, truncate-time(t, $nanosecond));
+  assert-signals(<time-error>, round-time(t, make(<duration>, nanoseconds: -1000)));
+  assert-signals(<time-error>, round-time($maximum-time, $day));
+  assert-signals(<time-error>, truncate-time($minimum-time, $day));
+end test;

@@ -325,6 +325,30 @@ Each of the following constants is bound to the corresponding instance of
    Fractional seconds may have up to nine digits but are truncated to
    microseconds.
 
+.. generic-function:: round-time
+
+   :signature: round-time (t d) => (rounded)
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value rounded: An instance of :class:`<time>`.
+
+   The multiple of *d* since the epoch, in UTC, nearest to *t*, or the later one
+   if *t* is halfway between two. *d* is truncated to whole microseconds and must
+   be at least one, or :class:`<time-error>` is signaled. Note that multiples of
+   :const:`$week` fall on Thursdays, as the epoch did.
+
+.. generic-function:: truncate-time
+
+   :signature: truncate-time (t d) => (truncated)
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value truncated: An instance of :class:`<time>`.
+
+   Like :func:`round-time` but returns the latest multiple of *d* that isn't
+   after *t*.
+
 .. generic-function:: time-components
 
    :signature: time-components (t #key zone) => (y mon d h min sec microsecond zone dow)

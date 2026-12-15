@@ -11,6 +11,8 @@ define interface-specification-suite time-specification-suite ()
       (<time>, #"key", #"zone")
    => (<integer>, <month>, <integer>, <integer>, <integer>, <integer>, <integer>, <day>);
   constant $epoch :: <time>;
+  sealed generic function round-time (<time>, <duration>) => (<time>);
+  sealed generic function truncate-time (<time>, <duration>) => (<time>);
 
   // Durations
   sealed instantiable class <duration> (<object>);

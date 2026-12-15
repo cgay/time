@@ -30,6 +30,9 @@ define module time
     $minimum-time,
     $maximum-time,
 
+    round-time,
+    truncate-time,
+
     format-time,
     $rfc3339,                   // minimum digits for fractional seconds
     $rfc3339-milliseconds,      // 3 digit fractional second

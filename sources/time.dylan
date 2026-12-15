@@ -58,9 +58,12 @@ define sealed generic format-time
 define sealed generic parse-time
     (time :: <string>, #key format, zone) => (time :: <time>);
 
-// TODO:
-// define sealed generic round-time (t :: <time>, d :: <duration>) => (t :: <time>);
-// define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <time>);
+// Round `t` to a multiple of `d` since the epoch, in UTC. `round-time` goes to the
+// nearest multiple, or the later one if `t` is halfway between two, and `truncate-time`
+// goes to the latest multiple that isn't after `t`. `d` is truncated to whole
+// microseconds, and must be at least one.
+define sealed generic round-time (t :: <time>, d :: <duration>) => (t :: <time>);
+define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <time>);
 
 
 // --- <duration> and its generic functions ---
@@ -206,6 +209,28 @@ define function add-microseconds
   end;
   make(<time>, microseconds: old + micros)
 end function;
+
+// Rounding
+
+define function rounding-unit (d :: <duration>) => (micros :: <integer>)
+  let micros = truncate/(d.duration-nanoseconds, 1000);
+  if (micros <= 0)
+    time-error("a time can only be rounded to a positive number of microseconds, not %s",
+               d);
+  end;
+  micros
+end function;
+
+define method truncate-time (t :: <time>, d :: <duration>) => (t :: <time>)
+  // floor/ rounds toward the past for times before the epoch too.
+  add-microseconds(t, - modulo(t.%microseconds, rounding-unit(d)))
+end method;
+
+define method round-time (t :: <time>, d :: <duration>) => (t :: <time>)
+  let unit = rounding-unit(d);
+  let past = modulo(t.%microseconds, unit);
+  add-microseconds(t, if (past * 2 >= unit) unit - past else - past end)
+end method;
 
 // *
 
