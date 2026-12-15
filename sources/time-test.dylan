@@ -445,3 +445,16 @@ define test test-round-and-truncate-time ()
   assert-signals(<time-error>, round-time($maximum-time, $day));
   assert-signals(<time-error>, truncate-time($minimum-time, $day));
 end test;
+
+define test test-as-unix-time ()
+  for (item in vector(vector($epoch, 0, 0),
+                      vector($epoch + $second + $microsecond, 1, 1),
+                      vector($epoch - $microsecond, -1, 999_999),
+                      vector(compose-time(2001, $september, 9, 1, 46, 40, 0),
+                             1_000_000_000, 0)))
+    let (time, want-seconds, want-micros) = apply(values, item);
+    let (seconds, micros) = as-unix-time(time);
+    assert-equal(want-seconds, seconds);
+    assert-equal(want-micros, micros);
+  end;
+end test;

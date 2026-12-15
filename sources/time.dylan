@@ -24,7 +24,10 @@ end method;
 define constant $epoch :: <time>
   = make(<time>, microseconds: 0);
 
-// TODO: as-unix-time (not sure of name yet)
+// Returns `t` as a Unix time: the number of whole seconds since the epoch, rounded toward
+// the past, and the microseconds after that second.
+define sealed generic as-unix-time
+    (t :: <time>) => (seconds :: <integer>, microseconds :: <integer>);
 
 // TODO: For applications that find themselves allocating a lot of `<time>` objects
 // (e.g., logging?), provide an API that allows them to be reinitialized from the current
@@ -209,6 +212,13 @@ define function add-microseconds
   end;
   make(<time>, microseconds: old + micros)
 end function;
+
+// Unix time
+
+define method as-unix-time
+    (t :: <time>) => (seconds :: <integer>, microseconds :: <integer>)
+  floor/(t.%microseconds, $micros/second)
+end method;
 
 // Rounding
 

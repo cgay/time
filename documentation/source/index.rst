@@ -167,6 +167,17 @@ Each of the following constants is bound to the corresponding instance of
 
    :keyword required name: An instance of :drm:`<string>`.
 
+.. generic-function:: as-unix-time
+
+   :signature: as-unix-time (t) => (seconds microseconds)
+
+   :parameter t: An instance of :class:`<time>`.
+   :value seconds: An instance of :drm:`<integer>`.
+   :value microseconds: An instance of :drm:`<integer>`.
+
+   *t* as a Unix time: the whole seconds since the epoch, rounded toward the
+   past, and the microseconds (0 to 999,999) after that second.
+
 .. generic-function:: compose-time
 
    :signature: compose-time (y mon d h min sec microsecond zone) => (_)

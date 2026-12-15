@@ -30,6 +30,7 @@ define module time
     $minimum-time,
     $maximum-time,
 
+    as-unix-time,
     round-time,
     truncate-time,
 
