@@ -119,3 +119,37 @@ define test test-naive-zone-without-abbreviation ()
   assert-equal("Somewhere", zone-abbreviation(zone));
   assert-no-errors(format-to-string("%=", zone));
 end test;
+
+// Call `thunk` with $TZ set to `value`, then restore it.
+define function with-tz (value :: <string>, thunk :: <function>) => ()
+  let old = os/environment-variable("TZ");
+  block ()
+    os/environment-variable("TZ") := value;
+    thunk();
+  cleanup
+    os/environment-variable("TZ") := old;
+  end;
+end function;
+
+define test test-find-zone-from-environment ()
+  local method try-tz (value, want)
+          with-tz(value,
+                  method ()
+                    assert-equal(want, find-zone-from-environment("/"),
+                                 format-to-string("TZ=%=", value));
+                  end);
+        end method;
+  let new-york = find-zone("America/New_York");
+  try-tz("America/New_York", new-york);
+  try-tz(":America/New_York", new-york);
+  try-tz(":", $utc);
+  // A path names the file to load.
+  with-tz("/usr/share/zoneinfo/Europe/Paris",
+          method ()
+            let zone = find-zone-from-environment("/");
+            assert-equal("/usr/share/zoneinfo/Europe/Paris", zone & zone.zone-name);
+          end);
+  try-tz("/no/such/file", #f);
+  try-tz("/etc/hostname", #f);
+  try-tz("Nowhere/Special", #f);
+end test;

@@ -21,6 +21,8 @@ define module time-test-suite
   use generic-arithmetic,
     prefix: "ga/";
   use locators;
+  use operating-system,
+    prefix: "os/";
   use regular-expressions;
   use streams;
   use testworks;

@@ -72,9 +72,37 @@ end function;
 // https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html
 // specifies a bunch of $TZ formats that we won't support because Python
 // doesn't either. I'm assuming they're obsolete.
+// $TZ may be a zone name or the absolute path of a TZif file, optionally preceded by a
+// colon. A colon with nothing after it means UTC. (os/environment-variable reports an
+// empty $TZ as unset.) Other forms, such as POSIX "EST5EDT,M3.2.0,M11.1.0" strings, are
+// only recognized if there is a zone with that name.
 define function find-zone-from-environment
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  let tz = os/environment-variable("TZ");
+  if (tz)
+    let name = if (~empty?(tz) & tz[0] == ':')
+                 copy-sequence(tz, start: 1)
+               else
+                 tz
+               end;
+    case
+      empty?(name)   => $utc;
+      name[0] == '/' => load-zone-file(name, name);
+      otherwise      => find-zone(name);
+    end
+  end
+end function;
+
+// Load the TZif file at `path`, or return #f if it doesn't exist or can't be loaded.
+define function load-zone-file
+    (name :: <string>, path :: <string>) => (zone :: <zone>?)
+  if (file-exists?(path))
+    block ()
+      load-tzif-file(name, as(<file-locator>, path))
+    exception (<error>)
+      #f
+    end
+  end
 end function;
 
 define function find-zone-from-etc-timezone

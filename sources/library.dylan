@@ -127,6 +127,7 @@ define module %time
   // Exports for tests only.
   export
     %microseconds,
+    find-zone-from-environment,
     <naive-zone>,
     <aware-zone>,
     <subzone>,
