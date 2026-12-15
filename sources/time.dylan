@@ -586,6 +586,7 @@ define table $short-name-to-month :: <string-table> = {
 define constant $minimum-time :: <time>
   = make(<time>, microseconds: $minimum-integer); // -2^61
 
-// TODO: this may not be exactly right, considering leap seconds.
+// Leap seconds don't affect this: as in Unix time they aren't counted, and every day has
+// 86,400 seconds.
 define constant $maximum-time :: <time>
   = make(<time>, microseconds: $maximum-integer); // 2^61 - 1

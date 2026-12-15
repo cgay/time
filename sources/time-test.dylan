@@ -411,3 +411,11 @@ define test test-negative-years ()
   assert-equal(compose-time(0, $january, 1, 0, 0, 0, 0),
                compose-time(-1, $december, 31, 0, 0, 0, 0) + $day);
 end test;
+
+// Leap seconds aren't counted. There was one at the end of 2016.
+define test test-leap-seconds-not-counted ()
+  assert-equal(compose-time(2017, $january, 1, 0, 0, 0, 0),
+               compose-time(2016, $december, 31, 0, 0, 0, 0) + $day);
+  assert-equal(compose-time(2017, $january, 1, 0, 0, 0, 0),
+               compose-time(2016, $december, 31, 23, 59, 60, 0));
+end test;

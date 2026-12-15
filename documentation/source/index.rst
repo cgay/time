@@ -147,6 +147,8 @@ Each of the following constants is bound to the corresponding instance of
    either side of 1970. Creating a time outside of that range signals
    :class:`<time-error>`.
 
+   As in Unix time, leap seconds aren't counted: every day has 86,400 seconds.
+
    When a :class:`<duration>` is added to or subtracted from a time the duration
    is truncated toward zero to whole microseconds.
 
