@@ -81,20 +81,30 @@ define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <tim
 
 // <duration> represents the difference between two times, in nanoseconds. They
 // may be positive or negative. On 64 bit systems, with 2 tag bits, and 1 sign
-// bit, this gives a maximum duration of just over 73 years.
+// bit, this gives a maximum duration of just over 73 years. Arithmetic that goes beyond
+// that signals an arithmetic overflow error.
+//
+// Durations are immutable. They can be compared, added, subtracted, multiplied by an
+// integer (multiplying by a float currently signals an error), and divided by a real
+// number, which rounds down to a whole number of nanoseconds.
 define class <duration> (<object>)
   constant slot duration-nanoseconds :: <integer> = 0,
     init-keyword: nanoseconds:;
 end;
 
+// The length of `d` in nanoseconds.
 define sealed generic duration-nanoseconds
     (d :: <duration>) => (nanoseconds :: <integer>);
 
-// May signal <time-error>.
+// Parse integers followed by units, such as "1h 30m", from `string` and return their sum
+// and the position after the last one. Signals <time-error> if there is none. See
+// $duration-units for the unit names.
 define sealed generic parse-duration
     (string :: <string>, #key start, end: _end) => (duration :: <duration>, end-pos :: <integer>);
 
 
+// Write `duration` to `stream`, in a short form such as "1d2h" or, if `long?` is true,
+// a long form such as "1 day 2 hours".
 define sealed generic format-duration
     (stream :: <stream>, duration :: <duration>, #key long?) => ();
 
@@ -109,6 +119,7 @@ define method print-object
   end;
 end method;
 
+// One of each unit. A day is always 24 hours and a week 7 days.
 define constant $nanosecond :: <duration>  = make(<duration>, nanoseconds: 1);
 define constant $microsecond :: <duration> = make(<duration>, nanoseconds: 1_000);
 define constant $millisecond :: <duration> = make(<duration>, nanoseconds: 1_000_000);

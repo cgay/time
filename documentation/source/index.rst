@@ -227,6 +227,90 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    Like :func:`round-time`, with the same restrictions, but returns the latest
    multiple of *d* that isn't after *t*, also for times before the epoch.
 
+Durations
+---------
+
+.. class:: <duration>
+
+   :superclasses: :drm:`<object>`
+
+   :keyword nanoseconds: An instance of :drm:`<integer>`, by default 0.
+
+   A length of elapsed time, positive or negative, with nanosecond precision.
+   Its range is that of an :drm:`<integer>` of nanoseconds, a little over 73
+   years either way. Durations are immutable and are normally built from the
+   unit constants:
+
+   .. code-block:: dylan
+
+      let timeout = 2 * $minute + 30 * $second;
+
+   **Comparison.** ``=``, ``<``, and ``>``, ``<=``, ``>=``, ``~=``, ``min``,
+   ``max``.
+
+   **Arithmetic.** ``d1 + d2``, ``d1 - d2``, ``d * n``, ``n * d``, and
+   ``d / n``. There is no unary minus; write ``d * -1``. A result outside the
+   range signals an arithmetic overflow error, not :class:`<time-error>`.
+
+   * In ``d * n``, *n* must be an :drm:`<integer>`: multiplying by a float
+     currently signals an error.
+   * ``d / n`` accepts an integer or a float, and rounds down (toward negative
+     infinity) to a whole number of nanoseconds, so ``$second / 3`` is
+     333,333,333ns.
+
+   Durations can't be added to, subtracted from, or compared with plain numbers,
+   which have no unit. Write, for example, ``d - 5 * $second``. For adding a
+   duration to a time see :class:`<time>`.
+
+   Printing a duration writes the short form of :func:`format-duration`.
+
+.. generic-function:: duration-nanoseconds
+
+   :signature: duration-nanoseconds (duration) => (nanoseconds)
+
+   :parameter duration: An instance of :class:`<duration>`.
+   :value nanoseconds: An instance of :drm:`<integer>`.
+
+   The length of *duration* in nanoseconds. To convert to another unit divide
+   by that unit's length:
+
+   .. code-block:: dylan
+
+      let seconds = floor/(duration-nanoseconds(d), duration-nanoseconds($second));
+
+The following constants are :class:`<duration>`\ s of one of each unit. A day is
+always 24 hours and a week 7 such days; there are no constants for months or
+years, whose lengths vary.
+
+.. constant:: $nanosecond
+.. constant:: $microsecond
+
+   1,000 nanoseconds.
+
+.. constant:: $millisecond
+
+   1,000 microseconds.
+
+.. constant:: $second
+
+   1,000 milliseconds.
+
+.. constant:: $minute
+
+   60 seconds.
+
+.. constant:: $hour
+
+   60 minutes.
+
+.. constant:: $day
+
+   24 hours.
+
+.. constant:: $week
+
+   7 days.
+
 .. constant:: $january
 
 .. constant:: $february
@@ -250,22 +334,6 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 .. constant:: $november
 
 .. constant:: $december
-
-.. constant:: $week
-
-.. constant:: $day
-
-.. constant:: $hour
-
-.. constant:: $minute
-
-.. constant:: $second
-
-.. constant:: $millisecond
-
-.. constant:: $microsecond
-
-.. constant:: $nanosecond
 
 .. constant:: $monday
 
@@ -299,15 +367,6 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    :keyword required number: An instance of :drm:`<integer>`.
    :keyword required long-name: An instance of :drm:`<string>`.
    :keyword required short-name: An instance of :drm:`<string>`.
-
-.. class:: <duration>
-
-   :superclasses: :drm:`<object>`
-
-   :keyword nanoseconds: An instance of :drm:`<integer>`.
-
-   Durations can't be added to, subtracted from, or compared with plain numbers,
-   which have no unit. Write, for example, ``d - 5 * $second``.
 
 .. class:: <month>
 
@@ -361,13 +420,6 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 
    :parameter object: An instance of ``{<day> in time}``.
    :value value: An instance of :drm:`<string>`.
-
-.. generic-function:: duration-nanoseconds
-
-   :signature: duration-nanoseconds (object) => (value)
-
-   :parameter object: An instance of ``{<duration> in time}``.
-   :value value: An instance of :drm:`<integer>`.
 
 .. function:: find-zone
 
