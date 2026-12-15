@@ -174,4 +174,27 @@ define test test-format-literal-braces ()
   assert-equal(time, parse-time("{2021-07-04} +0000", format: fmt));
 end test;
 
+define test test-format-eras ()
+  local method formatted (year, fmt)
+          with-output-to-string (s)
+            format-time(s, fmt, compose-time(year, $march, 15, 0, 0, 0, 0))
+          end
+        end method;
+  assert-equal("2021 AD", formatted(2021, "{yoe} {AD}"));
+  assert-equal("2021 CE", formatted(2021, "{yoe} {BCE}"));
+  assert-equal("0001 AD", formatted(1, "{yoe} {BC}"));
+  assert-equal("0001 BC", formatted(0, "{yoe} {AD}"));
+  assert-equal("0044 BCE", formatted(-43, "{yoe} {CE}"));
+  let fmt = make(<time-format>, string: "{yoe}-{mm}-{dd} {BC} {offset}");
+  for (item in #[#["0044-03-15 BC +0000", -43], #["0044-03-15 bce +0000", -43],
+                 #["0001-03-15 BC +0000", 0], #["2021-03-15 AD +0000", 2021],
+                 #["2021-03-15 CE +0000", 2021]])
+    let (text, year) = apply(values, item);
+    assert-equal(compose-time(year, $march, 15, 0, 0, 0, 0),
+                 parse-time(text, format: fmt), text);
+  end;
+  assert-signals(<time-error>, parse-time("0000-03-15 BC +0000", format: fmt));
+  assert-signals(<time-error>, parse-time("2021-03-15 XX +0000", format: fmt));
+end test;
+
 run-test-application();

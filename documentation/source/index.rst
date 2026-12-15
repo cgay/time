@@ -129,6 +129,10 @@ Each of the following constants is bound to the corresponding instance of
    In the format string ``{name}`` stands for a component of a time, such as
    ``{yyyy}``, and ``{{`` and ``}}`` stand for literal braces.
 
+   ``{yyyy}`` numbers years as in ISO 8601, so the year before 1 is 0. To write
+   an era instead, use ``{yoe}``, the year of the era, with ``{AD}`` or ``{BC}``
+   (which both write AD or BC), or with ``{CE}`` or ``{BCE}``.
+
 .. class:: <time>
    :primary:
 

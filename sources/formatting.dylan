@@ -86,10 +86,17 @@ end function;
 // time-component is a keyword that matches the select statement used in
 // format-time.
 //
-// TODO: BC/AD, BCE/CE (see ISO 8601)
+// Years are numbered as in ISO 8601: the year before 1 is 0, and before that -1. To
+// write them with an era instead use {yoe}, the year of the era, which is always positive,
+// with {AD} or {BC} (which both write AD or BC), or with {CE} or {BCE}.
 define table $time-format-map :: <string-table>
   = { "yyyy"   => pair(#"year", curry(format-ndigit-int, 4)),
       "yy"     => pair(#"year", curry(format-ndigit-int-mod, 2, 100)),
+      "yoe"    => pair(#"year", format-year-of-era),
+      "AD"     => pair(#"year", format-ad-bc),
+      "BC"     => pair(#"year", format-ad-bc),
+      "CE"     => pair(#"year", format-ce-bce),
+      "BCE"    => pair(#"year", format-ce-bce),
       "mm"     => pair(#"month", method (stream, month)
                                    format-ndigit-int(2, stream, month.month-number)
                                  end),
@@ -171,6 +178,21 @@ end function;
 define /* inline */ function format-ndigit-int
     (digits :: <integer>, stream :: <stream>, n :: <integer>) => ()
   write(stream, integer-to-string(n, size: digits, fill: '0'));
+end function;
+
+define function format-year-of-era
+    (stream :: <stream>, year :: <integer>) => ()
+  format-ndigit-int(4, stream, if (year > 0) year else 1 - year end);
+end function;
+
+define function format-ad-bc
+    (stream :: <stream>, year :: <integer>) => ()
+  write(stream, if (year > 0) "AD" else "BC" end);
+end function;
+
+define function format-ce-bce
+    (stream :: <stream>, year :: <integer>) => ()
+  write(stream, if (year > 0) "CE" else "BCE" end);
 end function;
 
 define /* inline */ function format-hour-12
@@ -341,6 +363,8 @@ define method parse-time
   let minute :: <integer> = 0;
   let second :: <integer> = 0;
   let nanos :: <integer> = 0;
+  let era? = #f;
+  let bc? = #f;
   let twelve-hour? = #f;
   let pm? = #f;
   let offset :: false-or(<integer>) = #f; // seconds east of UTC
@@ -440,7 +464,17 @@ define method parse-time
         accept(item) | fail(format-to-string("%=", item));
       <pair> =>
         select (find-key($time-format-map, curry(\==, item)) by \=)
-          "yyyy" => year := parse-fixed(4);
+          "yyyy", "yoe" => year := parse-fixed(4);
+          "AD", "BC", "CE", "BCE" =>
+            // Longer names first, since "BC" is the start of "BCE".
+            bc? := case
+                     accept("BCE", ignore-case?: #t) => #t;
+                     accept("BC", ignore-case?: #t) => #t;
+                     accept("CE", ignore-case?: #t) => #f;
+                     accept("AD", ignore-case?: #t) => #f;
+                     otherwise => fail("an era");
+                   end;
+            era? := #t;
           "yy" =>
             // As POSIX strptime does: 69..99 are 19xx and 00..68 are 20xx.
             let n = parse-fixed(2);
@@ -486,6 +520,15 @@ define method parse-time
   end;
   if (twelve-hour?)
     hour := modulo(hour, 12) + if (pm?) 12 else 0 end;
+  end;
+  if (era?)
+    // There is no year zero of an era.
+    if (year < 1)
+      time-error("invalid time %=: the year of an era must be positive", input);
+    end;
+    if (bc?)
+      year := 1 - year;
+    end;
   end;
   // A second of 60 is a leap second; it rolls over into the next minute.
   if (month < 1 | month > 12 | day < 1 | day > tz-days-in-month(year, month)
