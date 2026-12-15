@@ -177,8 +177,9 @@ end function;
 
 define constant $tzif-header-octet-count = 44;
 
-// Load a TZif format file. Signal an error if it isn't TZif format or claims
-// to be but is malformatted.
+// Load a TZif format file as a zone called `name`. Signals <time-error> if it isn't TZif
+// format or claims to be but is malformatted, and a file system error if it can't be
+// read. The zone isn't added to those known to `find-zone`.
 define function load-tzif-file
     (name :: <string>, file :: <file-locator>) => (zone :: <aware-zone>)
   with-open-file (stream = file, direction: #"input", element-type: <byte>)

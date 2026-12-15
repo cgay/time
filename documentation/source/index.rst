@@ -449,16 +449,192 @@ Use those constants, or the functions that look them up, rather than calling
    The number of days in the month in a year that isn't a leap year, so 28 for
    February in every year.
 
+Time zones
+----------
+
+A zone says how local clocks differ from UTC. A *naive* zone, such as
+:const:`$utc`, has one fixed offset. An *aware* zone, such as those returned by
+:func:`find-zone`, has an offset, abbreviation, and daylight savings status that
+change over time, read from the system's time zone database (TZif files, RFC
+9636). There is currently no public way to make a zone with an arbitrary fixed
+offset.
+
+Offsets are in seconds **east** of UTC, so they are negative in the Americas.
+The functions below that take a ``time:`` argument answer for that instant; for
+an aware zone it defaults to the current time, and a naive zone ignores it. For
+times before the first transition in an aware zone's data the oldest information
+is used, and for times after the last one the rule in the TZif file, if it has
+one.
+
+The zone database is loaded when the library is initialized, from the directory
+named by the ``TZDIR`` environment variable if it exists, else from the first of
+the system's standard directories that does (``/usr/share/zoneinfo`` on Linux).
+The ``posix`` and ``right`` subdirectories are skipped.
+
+.. class:: <zone>
+   :abstract:
+
+   :superclasses: :drm:`<object>`
+
+   :keyword required name: An instance of :drm:`<string>`.
+
+   A time zone. Get one from :func:`find-zone`, :func:`local-time-zone`, or
+   :const:`$utc`.
+
+.. constant:: $utc
+
+   The naive :class:`<zone>` for Coordinated Universal Time: offset 0,
+   abbreviation "UTC", name "Coordinated Universal Time".
+
+.. function:: find-zone
+
+   :signature: find-zone (name #key zones) => (zone)
+
+   :parameter name: An instance of :drm:`<string>`.
+   :parameter #key zones: A table to search instead of the loaded database. For
+      tests.
+   :value zone: An instance of :class:`<zone>`, or ``#f``.
+
+   The zone with the given name, which is the path of its file relative to the
+   zoneinfo directory, such as "America/New_York" or "UTC". Underscores may also
+   be written as spaces. Case matters. Returns ``#f`` if there is no such zone;
+   which names exist depends on the system's time zone package.
+
+   Several names that link to one file share one zone object, so the
+   :func:`zone-name` of the result may be another of those names.
+
+   .. code-block:: dylan
+
+      let tokyo = find-zone("Asia/Tokyo")
+                    | error("no time zone data for Tokyo");
+
+.. generic-function:: local-time-zone
+
+   :signature: local-time-zone () => (zone)
+
+   :value zone: An instance of :class:`<zone>`.
+
+   The system's local zone. It is determined on the first call and then cached,
+   using the first of these that yields a zone:
+
+   #. The ``TZ`` environment variable: a zone name or the absolute path of a
+      TZif file, optionally preceded by a colon. A lone colon means UTC. POSIX
+      rule strings such as ``EST5EDT,M3.2.0,M11.1.0`` are only recognized if a
+      zone has that name.
+   #. The name in ``/etc/timezone``.
+   #. ``ZONE`` or ``TIMEZONE`` in ``/etc/sysconfig/clock`` or
+      ``/etc/conf.d/clock``.
+   #. The file name that the ``/etc/localtime`` link points to. (Only the last
+      component of the path is used, so this finds zones such as "UTC" but not
+      "Europe/Paris".)
+   #. The contents of ``/etc/localtime``.
+   #. :const:`$utc`.
+
+   When the zone is read from ``/etc/localtime`` its name may be "localtime"
+   rather than a geographical name.
+
+.. generic-function:: zone-name
+
+   :signature: zone-name (zone) => (name)
+
+   :parameter zone: An instance of :class:`<zone>`.
+   :value name: An instance of :drm:`<string>`.
+
+   The name of the zone, such as "Europe/Paris". See :func:`find-zone` about
+   zones with more than one name.
+
+.. generic-function:: zone-offset-seconds
+
+   :signature: zone-offset-seconds (zone #key time) => (seconds)
+
+   :parameter zone: An instance of :class:`<zone>`.
+   :parameter #key time: An instance of :class:`<time>`.
+   :value seconds: An instance of :drm:`<integer>`.
+
+   The offset from UTC in seconds, positive east of Greenwich, including any
+   daylight savings adjustment.
+
+   .. code-block:: dylan
+
+      zone-offset-seconds(find-zone("America/New_York"),
+                          time: compose-time(2024, $july, 1, 0, 0, 0, 0))
+      // => -14400
+
+.. generic-function:: zone-offset-string
+
+   :signature: zone-offset-string (zone #key time) => (offset)
+
+   :parameter zone: An instance of :class:`<zone>`.
+   :parameter #key time: An instance of :class:`<time>`.
+   :value offset: An instance of :drm:`<string>`.
+
+   The offset of *zone* from UTC in the form "+hh:mm" or "-hh:mm", followed by
+   ":ss" if it isn't a whole number of minutes. UTC is "+00:00", not "Z".
+
+   *time* is only used when *zone* is an aware zone (``<aware-zone>``), to pick
+   the offset in effect at that time, and defaults to ``time-now()``. A naive
+   zone ignores it.
+
+.. generic-function:: zone-abbreviation
+
+   :signature: zone-abbreviation (zone #key time) => (abbreviation)
+
+   :parameter zone: An instance of :class:`<zone>`.
+   :parameter #key time: An instance of :class:`<time>`.
+   :value abbreviation: An instance of :drm:`<string>`.
+
+   The short name of the zone, such as "UTC", "EST", or "EDT". For an aware zone
+   it is taken from the zone database, where some zones use a numeric form such
+   as "+0330". A naive zone with no abbreviation returns its name. Abbreviations
+   are not unique, so don't use one to identify a zone.
+
+.. generic-function:: zone-daylight-savings?
+
+   :signature: zone-daylight-savings? (zone #key time) => (dst?)
+
+   :parameter zone: An instance of :class:`<zone>`.
+   :parameter #key time: An instance of :class:`<time>`.
+   :value dst?: An instance of :drm:`<boolean>`.
+
+   Whether daylight savings time is in effect. Always false for a naive zone.
+
+The next two functions exist mainly for the ``tzifdump`` program.
+
+.. function:: load-tzif-file
+
+   :signature: load-tzif-file (name file) => (zone)
+
+   :parameter name: An instance of :drm:`<string>`, the name to give the zone.
+   :parameter file: An instance of ``<file-locator>``.
+   :value zone: An aware :class:`<zone>`.
+
+   Reads the TZif file *file*. Signals :class:`<time-error>` if it isn't a valid
+   TZif file, and a file system error if it can't be read. The zone is not added
+   to those that :func:`find-zone` knows. Leap second records are checked but
+   not applied.
+
+   .. code-block:: dylan
+
+      load-tzif-file("Europe/Paris",
+                     as(<file-locator>, "/usr/share/zoneinfo/Europe/Paris"))
+
+.. function:: dump-zone
+
+   :signature: dump-zone (zone) => ()
+
+   :parameter zone: An aware :class:`<zone>`.
+
+   Writes a description of *zone* to standard output: its name, then its
+   transitions from oldest to newest (start time, abbreviation, offset in
+   seconds, and whether it is daylight savings time), then the rule for later
+   times, if any. The format is for people and may change. It is not defined for
+   naive zones such as :const:`$utc`.
+
 .. constant:: $rfc3339
 
 .. constant:: $rfc3339-microseconds
 
 .. constant:: $rfc3339-milliseconds
-
-.. constant:: $utc
-
-   An instance of :class:`<zone>` representing Coordinated Universal Time
-   (UTC).
 
 .. class:: <time-format>
 
@@ -473,21 +649,6 @@ Use those constants, or the functions that look them up, rather than calling
    ``{yyyy}`` numbers years as in ISO 8601, so the year before 1 is 0. To write
    an era instead, use ``{yoe}``, the year of the era, with ``{AD}`` or ``{BC}``
    (which both write AD or BC), or with ``{CE}`` or ``{BCE}``.
-
-.. class:: <zone>
-   :abstract:
-
-   :superclasses: :drm:`<object>`
-
-   :keyword required name: An instance of :drm:`<string>`.
-
-.. function:: find-zone
-
-   :signature: find-zone (name #key zones) => (zone)
-
-   :parameter name: An instance of :drm:`<string>`.
-   :parameter #key zones: An instance of :drm:`<object>`.
-   :value zone: An instance of :const:`<zone>?`.
 
 .. generic-function:: format-duration
 
@@ -518,12 +679,6 @@ Use those constants, or the functions that look them up, rather than calling
 .. method:: format-time
    :specializer: <stream>, <sequence>, <time>
 
-.. generic-function:: local-time-zone
-
-   :signature: local-time-zone () => (zone)
-
-   :value zone: An instance of :class:`<zone>`.
-
 .. generic-function:: parse-duration
 
    :signature: parse-duration (s #key start end) => (d end-position)
@@ -552,76 +707,6 @@ Use those constants, or the functions that look them up, rather than calling
 
    Fractional seconds may have up to nine digits but are truncated to
    microseconds.
-
-.. generic-function:: zone-abbreviation
-
-   :signature: zone-abbreviation (zone #key time) => (abbrev)
-
-   :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :drm:`<object>`.
-   :value abbrev: An instance of :drm:`<string>`.
-
-.. method:: zone-abbreviation
-   :specializer: <naive-zone>
-
-.. method:: zone-abbreviation
-   :specializer: <aware-zone>
-
-.. generic-function:: zone-daylight-savings?
-
-   :signature: zone-daylight-savings? (zone #key time) => (dst?)
-
-   :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :drm:`<object>`.
-   :value dst?: An instance of :drm:`<boolean>`.
-
-.. method:: zone-daylight-savings?
-   :specializer: <naive-zone>
-
-.. method:: zone-daylight-savings?
-   :specializer: <aware-zone>
-
-.. generic-function:: zone-name
-
-   :signature: zone-name (object) => (value)
-
-   :parameter object: An instance of ``{<zone> in time}``.
-   :value value: An instance of :drm:`<string>`.
-
-.. generic-function:: zone-offset-seconds
-
-   :signature: zone-offset-seconds (zone #key time) => (seconds)
-
-   :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :drm:`<object>`.
-   :value seconds: An instance of :drm:`<integer>`.
-
-.. method:: zone-offset-seconds
-   :specializer: <naive-zone>
-
-.. method:: zone-offset-seconds
-   :specializer: <aware-zone>
-
-.. generic-function:: zone-offset-string
-
-   :signature: zone-offset-string (zone #key time) => (offset)
-
-   :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :drm:`<object>`.
-   :value offset: An instance of :drm:`<string>`.
-
-   The offset of *zone* from UTC in the form "+hh:mm" or "-hh:mm", followed by
-   ":ss" if it isn't a whole number of minutes.
-
-   *time* is only used when *zone* is an aware zone (``<aware-zone>``), to pick
-   the offset in effect at that time, and defaults to ``time-now()``. A naive
-   zone ignores it.
-
-.. method:: zone-offset-string
-   :specializer: <naive-zone>
-
-.. method:: zone-offset-string
-   :specializer: <aware-zone>
 
 
 Indices and tables

@@ -1,30 +1,32 @@
 Module: %time
 Synopsis: Time zones implementation
 
-// Returns the full name of the zone. Ex: "America/New York"
+// Returns the name of the zone, e.g. "America/New_York". Zone database names that link
+// to one file share a zone, which has only one of those names.
 define sealed generic zone-name (zone :: <zone>) => (name :: <string>);
 
-// Returns the local time zone, according to the operating system.
+// Returns the local time zone, according to the operating system. See `%local-time-zone`
+// for where it looks. The answer is cached after the first call.
 define generic local-time-zone () => (zone :: <zone>);
 
-// The UTC offset in seconds at time `time` in zone `zone`. For `<aware-zone>`
+// The offset from UTC in seconds, positive east of Greenwich, including any daylight
+// savings adjustment, at time `time` in zone `zone`. For `<aware-zone>`
 // a time should be passed so the offset at that time may be determined. If
 // not provided, the current time is used instead.
 define sealed generic zone-offset-seconds
     (zone :: <zone>, #key time) => (seconds :: <integer>);
 
-// The offset of `zone` from UTC as a string, e.g., "+00:00" for UTC or "-04:00" for New
-// York in summer. `time` is only used for an `<aware-zone>`, to pick the offset in effect
-// at that time, and defaults to `time-now()`.
-// Seconds are only included when the offset isn't a whole number of minutes.
+// The offset of `zone` from UTC in the form "+hh:mm" or "-hh:mm", e.g., "+00:00" for UTC
+// or "-04:00" for New York in summer. Seconds are only included when the offset isn't a
+// whole number of minutes. `time` is only used for an `<aware-zone>`, to pick the offset
+// in effect at that time, and defaults to `time-now()`.
 define sealed generic zone-offset-string
     (zone :: <zone>, #key time) => (offset :: <string>);
 
-// Returns the short name of `zone`. The abbreviation is symbolic if possible
-// (ex: "EDT", "UTC") and otherwise is the result of calling
-// zone-offset-string. For `<aware-zone>` a time should be provided since the
-// abbreviation may differ over time. If not provided, the current time is
-// used.
+// Returns the short name of `zone`, e.g. "EDT" or "UTC". For an `<aware-zone>` it comes
+// from the zone database (which uses forms like "+0330" for some zones) and depends on
+// `time`, by default the current time. A naive zone without an abbreviation returns its
+// name.
 define generic zone-abbreviation
     (zone :: <zone>, #key time) => (abbrev :: <string>);
 
@@ -74,6 +76,7 @@ define method print-object (subzone :: <subzone>, stream :: <stream>) => ()
       doit());
 end method;
 
+// A time zone: how local clocks differ from UTC.
 define abstract class <zone> (<object>)
   constant slot zone-name :: <string>, required-init-keyword: name:;
 end class;
@@ -140,6 +143,8 @@ define method print-object (zone :: <aware-zone>, stream :: <stream>) => ()
   end;
 end method;
 
+// Write a description of `zone` and its transitions to standard output, for tzifdump. Not
+// defined for naive zones.
 define method dump-zone (zone :: <aware-zone>) => ()
   format-out("%s\n", zone);
   for (sub in zone.subzones using backward-iteration-protocol,
@@ -154,6 +159,7 @@ define method dump-zone (zone :: <aware-zone>) => ()
   end;
 end method;
 
+// Coordinated Universal Time.
 define constant $utc :: <naive-zone>
   = make(<naive-zone>,
          name: "Coordinated Universal Time",
@@ -287,7 +293,8 @@ end method;
 // Maps zone names to <zone>s. Note that multiple names may map to the same zone.
 define variable *zones* :: <string-table> = make(<string-table>);
 
-// Find a time zone by name. The `zones` parameter is intended for use by tests.
+// Find a time zone by name, such as "Europe/Paris" (underscores may also be written as
+// spaces; case matters), or return #f. The `zones` parameter is intended for use by tests.
 define function find-zone (name :: <string>, #key zones) => (zone :: <zone>?)
   element(zones | *zones*, name, default: #f)
 end function;
