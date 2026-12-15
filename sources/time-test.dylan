@@ -371,3 +371,22 @@ define test test-day-number ()
     assert-equal(number, day-number(day), day.day-long-name);
   end;
 end test;
+
+// time-components is the inverse of compose-time for every day of a 400 year cycle, after
+// which the Gregorian calendar repeats.
+define test test-calendar-round-trip ()
+  let time = compose-time(1600, $january, 1, 0, 0, 0, 0);
+  let _end = compose-time(2401, $january, 1, 0, 0, 0, 0);
+  let count = 0;
+  let first-wrong = #f;
+  while (time < _end)
+    let (year, month, day) = time-components(time);
+    if (compose-time(year, month, day, 0, 0, 0, 0) ~= time
+          | day > month-days(month) + if (month == $february) 1 else 0 end)
+      count := count + 1;
+      first-wrong := first-wrong | vector(time, year, month, day);
+    end;
+    time := time + $day;
+  end;
+  assert-equal(0, count, format-to-string("first wrong: %=", first-wrong));
+end test;

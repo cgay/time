@@ -362,7 +362,7 @@ define function civil-from-days
   let era = floor/(if (z >= 0) z else z - 146096 end,
                    $days/era);
   let doe = z - era * $days/era;
-  let yoe = floor/(doe - floor/(doe, 1460) - floor/(doe, 36524) - floor/(doe, 146096),
+  let yoe = floor/(doe - floor/(doe, 1460) + floor/(doe, 36524) - floor/(doe, 146096),
                    365);
   let y = yoe + era * 400;
   // const unsigned doy = doe - (365*yoe + yoe/4 - yoe/100);
