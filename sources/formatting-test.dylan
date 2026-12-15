@@ -157,4 +157,21 @@ define test test-format-aware-zone ()
   assert-equal("+0000 +00:00", formatted(change, "{offset} {offset:}"));
 end test;
 
+define test test-format-literal-braces ()
+  let time = compose-time(2021, $july, 4, 0, 0, 0, 0);
+  for (item in #[#["{{", "{"], #["}}", "}"], #["{{}}", "{}"],
+                 #["{{{yyyy}}}", "{2021}"], #["{{yyyy}}", "{yyyy}"],
+                 #["a{{b}}c {yyyy}", "a{b}c 2021"]])
+    let (fmt, want) = apply(values, item);
+    assert-equal(want, with-output-to-string (s)
+                         format-time(s, fmt, time)
+                       end,
+                 fmt);
+  end;
+  assert-signals(<time-error>, make(<time-format>, string: "{yyyy}}"));
+  // parse-time reads the same literal braces.
+  let fmt = make(<time-format>, string: "{{{yyyy}-{mm}-{dd}}} {offset}");
+  assert-equal(time, parse-time("{2021-07-04} +0000", format: fmt));
+end test;
+
 run-test-application();

@@ -126,6 +126,9 @@ Each of the following constants is bound to the corresponding instance of
    :keyword parsed: An instance of :drm:`<sequence>`.
    :keyword required string: An instance of :drm:`<string>`.
 
+   In the format string ``{name}`` stands for a component of a time, such as
+   ``{yyyy}``, and ``{{`` and ``}}`` stand for literal braces.
+
 .. class:: <time>
    :primary:
 

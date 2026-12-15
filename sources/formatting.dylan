@@ -28,13 +28,11 @@ define method print-object
 end method;
 
 // Parse a time format string into a sequence of literal strings and formatter
-// functions.
-//
-// TODO: there's no way to escape the {} characters if you want those literally
-// in the time format. Does it matter?
+// functions. "{name}" is a time component, and "{{" and "}}" stand for literal braces.
 define function parse-time-format (descriptor :: <string>) => (_ :: <sequence>)
   let len :: <integer> = descriptor.size;
-  iterate loop (bpos :: <integer> = 0, epos :: <integer> = 0, parsed :: <list> = #())
+  iterate loop (bpos :: <integer> = 0, epos :: <integer> = 0, parsed :: <list> = #(),
+                in-name? :: <boolean> = #f)
     if (epos >= len)
       reverse!(if (bpos < epos)
                  pair(copy-sequence(descriptor, start: bpos), parsed)
@@ -47,26 +45,39 @@ define function parse-time-format (descriptor :: <string>) => (_ :: <sequence>)
                end)
     else
       let ch :: <character> = descriptor[epos];
-      select (ch)
-        '{' => loop(epos + 1,
-                    epos + 1,
-                    if (bpos < epos)
-                      pair(copy-sequence(descriptor, start: bpos, end: epos),
-                           parsed)
-                    else
-                      parsed
-                    end);
-        '}' => loop(epos + 1,
-                    epos + 1,
-                    begin
-                      let name = copy-sequence(descriptor, start: bpos, end: epos);
-                      pair(element($time-format-map, name, default: #f)
-                             | time-error("invalid time component specifier: %=", name),
-                           parsed)
-                    end);
+      let doubled? = (~in-name? & (ch == '{' | ch == '}')
+                        & epos + 1 < len & descriptor[epos + 1] == ch);
+      case
+        doubled? =>
+          // Keep one of the two braces as part of the literal text.
+          loop(epos + 2,
+               epos + 2,
+               pair(copy-sequence(descriptor, start: bpos, end: epos + 1), parsed),
+               #f);
+        ch == '{' =>
+          loop(epos + 1,
+               epos + 1,
+               if (bpos < epos)
+                 pair(copy-sequence(descriptor, start: bpos, end: epos), parsed)
+               else
+                 parsed
+               end,
+               #t);
+        ch == '}' =>
+          if (~in-name?)
+            time-error("unmatched \"}\" in time format %=; use \"}}\" for a literal one",
+                       descriptor);
+          end;
+          let name = copy-sequence(descriptor, start: bpos, end: epos);
+          loop(epos + 1,
+               epos + 1,
+               pair(element($time-format-map, name, default: #f)
+                      | time-error("invalid time component specifier: %=", name),
+                    parsed),
+               #f);
         otherwise =>
-          loop(bpos, epos + 1, parsed);
-      end select
+          loop(bpos, epos + 1, parsed, in-name?);
+      end case
     end
   end iterate
 end function;
