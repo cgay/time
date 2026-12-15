@@ -34,3 +34,81 @@ define test test-aware-zone-offsets ()
   assert-equal(100, zone-offset-seconds(zone, time: now));
   assert-equal(100, zone-offset-seconds(zone)); // uses current time
 end test;
+
+define test test-zone-offset-string ()
+  for (item in #[#[0, "+00:00"], #[19800, "+05:30"], #[20700, "+05:45"],
+                 #[50400, "+14:00"], #[-18000, "-05:00"], #[-12600, "-03:30"],
+                 #[-1521, "-00:25:21"]])
+    let (offset, want) = apply(values, item);
+    let zone = make(<naive-zone>, offset-seconds: offset, name: "x");
+    assert-equal(want, zone-offset-string(zone));
+  end;
+  let new-york = find-zone("America/New_York");
+  assert-equal("-05:00",
+               zone-offset-string(new-york,
+                                  time: compose-time(2021, $january, 15, 12, 0, 0, 0)));
+  assert-equal("-04:00",
+               zone-offset-string(new-york,
+                                  time: compose-time(2021, $july, 15, 12, 0, 0, 0)));
+end test;
+
+define test test-compose-time-aware-zone ()
+  let zone = find-zone("America/New_York");
+  local method assert-local (year, month, day, hour, minute, micro, utc-day, utc-hour)
+          assert-equal(compose-time(year, month, utc-day, utc-hour, minute,
+                                    if (micro == 0) 0 else 59 end, micro),
+                       compose-time(year, month, day, hour, minute,
+                                    if (micro == 0) 0 else 59 end, micro, zone: zone),
+                       format-to-string("%d-%s-%d %d:%d", year, month, day,
+                                        hour, minute));
+        end method;
+  // Winter and summer, including a year that is described by the zone's footer rule.
+  for (year in #[2021, 2040])
+    assert-local(year, $january, 15, 12, 0, 0, 15, 17);
+    assert-local(year, $july, 15, 12, 0, 0, 15, 16);
+  end;
+  // 2021-03-14 02:00 to 03:00 is skipped. A time in the gap is moved forward.
+  assert-local(2021, $march, 14, 1, 59, 999_999, 14, 6);
+  assert-local(2021, $march, 14, 2, 0, 0, 14, 7);
+  assert-local(2021, $march, 14, 2, 30, 0, 14, 7);
+  assert-local(2021, $march, 14, 3, 0, 0, 14, 7);
+  // 2021-11-07 01:00 to 02:00 happens twice. The first one is chosen.
+  assert-local(2021, $november, 7, 0, 59, 999_999, 7, 4);
+  assert-local(2021, $november, 7, 1, 0, 0, 7, 5);
+  assert-local(2021, $november, 7, 1, 30, 0, 7, 5);
+  assert-local(2021, $november, 7, 2, 0, 0, 7, 7);
+  // parse-time reads local times the same way.
+  let fmt = make(<time-format>, string: "{yyyy}-{mm}-{dd} {HH}:{MM} {zone}");
+  assert-equal(compose-time(2021, $march, 14, 7, 30, 0, 0),
+               parse-time("2021-03-14 02:30 America/New_York", format: fmt));
+  assert-equal(compose-time(2021, $november, 7, 5, 30, 0, 0),
+               parse-time("2021-11-07 01:30 America/New_York", format: fmt));
+  // The ends of the range of <time>.
+  for (time in vector($minimum-time + $day + $day, $maximum-time - $day - $day))
+    let (y, mon, d, h, min, sec, micro) = time-components(time, zone: zone);
+    assert-equal(time, compose-time(y, mon, d, h, min, sec, micro, zone: zone));
+  end;
+end test;
+
+// Positive offsets, and offsets that aren't a whole number of hours.
+define test test-compose-time-positive-offsets ()
+  let zone = make(<aware-zone>,
+                  name: "Test/Zone",
+                  subzones: vector(make(<subzone>,
+                                        start-time: compose-time(2000, $june, 1, 0, 0, 0, 0),
+                                        offset-seconds: 20700, // +05:45
+                                        abbrev: "B",
+                                        dst?: #f),
+                                   make(<subzone>,
+                                        start-time: $minimum-time,
+                                        offset-seconds: 19800, // +05:30
+                                        abbrev: "A",
+                                        dst?: #f)));
+  assert-equal(compose-time(2000, $january, 1, 6, 30, 0, 0),
+               compose-time(2000, $january, 1, 12, 0, 0, 0, zone: zone));
+  assert-equal(compose-time(2000, $july, 1, 6, 15, 0, 0),
+               compose-time(2000, $july, 1, 12, 0, 0, 0, zone: zone));
+  // 05:30 to 05:45 on June 1 is skipped.
+  assert-equal(compose-time(2000, $june, 1, 0, 10, 0, 0),
+               compose-time(2000, $june, 1, 5, 40, 0, 0, zone: zone));
+end test;

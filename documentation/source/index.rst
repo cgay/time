@@ -21,7 +21,7 @@ Current Status
 * It can format times and durations.
 * Fixed-offset timezones work.
 * Support for "aware" timezones is underway. TZif (RFC 9636) files are read in full,
-  including the footer rules, but composing times in aware zones is unfinished.
+  including the footer rules.
 * The API should be considered provisional.
 
 You have been warned. Enjoy!
@@ -167,6 +167,13 @@ Each of the following constants is bound to the corresponding instance of
    :parameter microsecond: An instance of :drm:`<integer>`.
    :parameter zone: An instance of :class:`<zone>`.
    :value _: An instance of :class:`<time>`.
+
+   The components are read as local time in *zone*, using the zone's offset on
+   that date. When an offset change skips local times (e.g., the start of
+   daylight savings time) or repeats them (the end of it), the offset in effect
+   before the change is used. So a skipped time is moved forward by the length
+   of the gap (02:30 becomes 03:30), and a repeated time means the first of the
+   two. :func:`parse-time` does the same.
 
 .. generic-function:: day-long-name
 
@@ -446,6 +453,13 @@ Each of the following constants is bound to the corresponding instance of
    :parameter zone: An instance of :class:`<zone>`.
    :parameter #key time: An instance of :drm:`<object>`.
    :value offset: An instance of :drm:`<string>`.
+
+   The offset of *zone* from UTC in the form "+hh:mm" or "-hh:mm", followed by
+   ":ss" if it isn't a whole number of minutes.
+
+   *time* is only used when *zone* is an aware zone (``<aware-zone>``), to pick
+   the offset in effect at that time, and defaults to ``time-now()``. A naive
+   zone ignores it.
 
 .. method:: zone-offset-string
    :specializer: <naive-zone>

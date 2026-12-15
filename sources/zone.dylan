@@ -13,9 +13,9 @@ define generic local-time-zone () => (zone :: <zone>);
 define sealed generic zone-offset-seconds
     (zone :: <zone>, #key time) => (seconds :: <integer>);
 
-// Returns a string describing the offset in minutes from UTC for zone `zone`
-// at time `time`.  For example, "+00:00" or "Z" for UTC itself or "-04:00" for
-// a time in EDT.
+// The offset of `zone` from UTC as a string, e.g., "+00:00" for UTC or "-04:00" for New
+// York in summer. `time` is only used for an `<aware-zone>`, to pick the offset in effect
+// at that time, and defaults to `time-now()`.
 // TODO: what about seconds? Only include them when non-zero?
 define sealed generic zone-offset-string
     (zone :: <zone>, #key time) => (offset :: <string>);
@@ -251,21 +251,21 @@ define method zone-daylight-savings?
   subzone-dst?(zone-subzone(zone, time))
 end method;
 
+// `offset` is in seconds east of UTC.
 define /* inline */ function offset-to-string
     (offset :: <integer>) => (_ :: <string>)
   if (offset == 0)
     "+00:00"                    // frequent case? avoid allocation.
   else
-    let (hours, minutes) = floor/(abs(offset), 60.0);
-    concatenate(if (offset < 0) "-" else "+" end,
-                integer-to-string(as(<integer>, hours), size: 2),
-                ":",
-                integer-to-string(as(<integer>, minutes), size: 2))
+    with-output-to-string (stream)
+      format-zone-offset(stream, offset, colon?: #t, utc-name: #f)
+    end
   end
 end function;
 
 // Returns the zone offset string in the form "+hh:mm" or "-hh:mm" where 'hh'
-// and 'mm' are hours and minutes. The `time` parameter is ignored by this
+// and 'mm' are hours and minutes, followed by ":ss" if the offset isn't a whole
+// number of minutes. The `time` parameter is ignored by this
 // method.
 define method zone-offset-string
     (zone :: <naive-zone>, #key time) => (offset :: <string>)

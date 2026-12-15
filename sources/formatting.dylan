@@ -484,18 +484,12 @@ define method parse-time
   let days = days-from-civil(year, month, day);
   let day-micros = (hour * $micros/hour + minute * $micros/minute
                       + second * $micros/second + floor/(nanos, 1000));
-  local method to-utc (offset-seconds :: <integer>) => (t :: <time>)
-          let (days, micros)
-            = adjust-for-zone-offset(days, day-micros, offset-seconds * $micros/second);
-          time-from-days(days, micros)
-        end;
   if (offset)
-    to-utc(offset)
+    let (days, micros)
+      = adjust-for-zone-offset(days, day-micros, offset * $micros/second);
+    time-from-days(days, micros)
   else
-    // The offset of an aware zone depends on the time, so guess it and then correct.
-    let zone = input-zone | zone;
-    let guess = to-utc(zone-offset-seconds(zone, time: to-utc(0)));
-    to-utc(zone-offset-seconds(zone, time: guess))
+    local-to-time(days, day-micros, input-zone | zone)
   end
 end method;
 

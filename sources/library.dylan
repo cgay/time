@@ -115,7 +115,8 @@ define module %time
   use standard-io,
     import: { *standard-output* };
   use streams,
-    import: { <byte>, <stream>, read-to-end, write, write-element };
+    import: { <byte>, <stream>, read-to-end, with-output-to-string, write,
+              write-element };
   use strings,
     import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, whitespace? };
   use table-extensions,

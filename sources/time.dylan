@@ -43,7 +43,8 @@ define sealed generic time-components
      microsecond :: <integer>, day-of-week :: <day>);
 
 // Create a time from the given components as interpreted for the given
-// `zone`, which defaults to UTC.
+// `zone`, which defaults to UTC. See `local-to-time` for what happens when the
+// components name a time that is skipped or repeated by a change in the zone's offset.
 define sealed generic compose-time
     (year :: <integer>, month :: <month>, day :: <integer>,
      hour :: <integer>, minute :: <integer>, second :: <integer>,
@@ -258,6 +259,17 @@ define inline function adjust-for-zone-offset
   values(days + carry, micros)
 end function;
 
+// Like `time-from-days` but returns $minimum-time or $maximum-time instead of signaling
+// an error.
+define function clamped-time-from-days
+    (days :: <integer>, micros :: <integer>) => (t :: <time>)
+  block ()
+    time-from-days(days, micros)
+  exception (<time-error>)
+    if (days < 0) $minimum-time else $maximum-time end
+  end
+end function;
+
 // Make a <time> from a number of days since the epoch and a number of microseconds in
 // [0, $micros/day) within that day. Signals <time-error> if the result is out of the
 // range supported by <time>.
@@ -288,13 +300,54 @@ define method compose-time
                   + min * $micros/minute
                   + sec * $micros/second
                   + micro);
-  // TODO: this call to zone-offset-seconds ends up calling time-now() if `zone` is
-  // aware. We shouldn't need to allocate an extra <time> to make a <time>. Make a
-  // %zone-offset that accepts microseconds and a %time-now that returns them?
+  local-to-time(days, micros, zone)
+end method;
+
+// Convert a local time in `zone`, given as days since the epoch and microseconds from
+// the start of that day, to a <time>. `micros` may be outside of [0, $micros/day).
+//
+// When an offset change skips local times (e.g., the start of daylight savings time)
+// or repeats them (the end of it), the offset in effect before the change is used. So a
+// skipped time is moved forward by the length of the gap (02:30 becomes 03:30), and a
+// repeated time means the first of the two. This is what Java's java.time and the
+// "compatible" mode of JavaScript's Temporal do.
+define generic local-to-time
+    (days :: <integer>, micros :: <integer>, zone :: <zone>) => (t :: <time>);
+
+define method local-to-time
+    (days :: <integer>, micros :: <integer>, zone :: <naive-zone>) => (t :: <time>)
   let (days, micros)
     = adjust-for-zone-offset(days, micros,
                              zone-offset-seconds(zone) * $micros/second);
   time-from-days(days, micros)
+end method;
+
+define method local-to-time
+    (days :: <integer>, micros :: <integer>, zone :: <aware-zone>) => (t :: <time>)
+  let (carry, micros) = floor/(micros, $micros/day);
+  let days = days + carry;
+  // The offset in effect `delta` days from the local time, read as if it were UTC.
+  local method offset-near (delta :: <integer>) => (seconds :: <integer>)
+          zone-offset-seconds(zone, time: clamped-time-from-days(days + delta, micros))
+        end;
+  // No offset is as much as two days, so these are the offsets that were in effect
+  // before and after any change near the local time.
+  let before = offset-near(-2);
+  let found :: false-or(<integer>) = #f;
+  for (offset in vector(before, offset-near(0), offset-near(2)))
+    // An offset applies if it is the one in effect at the time it leads to. The larger
+    // of two that apply gives the earlier time.
+    let (utc-days, utc-micros)
+      = adjust-for-zone-offset(days, micros, offset * $micros/second);
+    let time = clamped-time-from-days(utc-days, utc-micros);
+    if (zone-offset-seconds(zone, time: time) == offset & (~found | offset > found))
+      found := offset;
+    end;
+  end;
+  // If no offset applies then the local time was skipped.
+  let (utc-days, utc-micros)
+    = adjust-for-zone-offset(days, micros, (found | before) * $micros/second);
+  time-from-days(utc-days, utc-micros)
 end method;
 
 // Given a number of days relative to the epoch, either positive or negative, returns the
