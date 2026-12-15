@@ -14,7 +14,6 @@ for several reasons:
 
 *  More complete -- it will have full time zone support.
 *  More efficient -- each `<time>` instance uses far less memory.
-*  More precision -- nanoseconds rather than microseconds.
 *  Better naming -- What can I say? I just never liked the name `<date>` to
    represent an instant in time.
 
@@ -37,7 +36,8 @@ detail.
 
 The `time` library exports a single module, `time` which exports these classes:
 
-* `<time>` - an instant in time, an offset from the Unix Epoch. Always in UTC.
+* `<time>` - an instant in time, stored as the number of microseconds since the
+  Unix Epoch. Always in UTC.
   Specify a zone when displaying a time, if necessary.
 
 * `<duration>` - the elapsed time between two time instants, to nanosecond

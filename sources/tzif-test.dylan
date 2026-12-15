@@ -421,7 +421,9 @@ define test test-load-tzif-file ()
   let zone = load-tzif-file("Hongkong", path);
   assert-equal("HKT", zone.zone-abbreviation);
   assert-equal("Hongkong", zone.zone-name);
-  assert-equal(71, zone.subzones.size);
+  // There are 70 transitions. The first one, at -2^59 seconds, is before $minimum-time so
+  // it is merged into the oldest subzone.
+  assert-equal(70, zone.subzones.size);
   assert-false(zone.zone-rule);
   check-subzone(zone, 0, #[1979, 10, 20, 18, 30, 0], 28800, "HKT", #f);
   check-subzone(zone, 1, #[1979, 5, 12, 19, 30, 0], 32400, "HKST", #t);
@@ -742,7 +744,7 @@ end test;
 // Make sure that doesn't change the answers.
 define test test-footer-far-from-now ()
   let zone = new-york-zone();
-  for (year in #[2030, 2430, 2830, 12030, 1002030])
+  for (year in #[2030, 2430, 2830, 12030, 70030])
     check-zone-at(zone, vector(year, 1, 15, 12, 0, 0), -18000, "EST", #f);
     check-zone-at(zone, vector(year, 7, 4, 12, 0, 0), -14400, "EDT", #t);
     check-zone-at(zone, vector(year, 3, 10, 6, 59, 59), -18000, "EST", #f);
@@ -801,27 +803,27 @@ define test test-posix-tz-period ()
   let tz = parse-posix-tz("EST5EDT,M3.2.0,M11.1.0");
   local method period-at (year, month, day, hour)
           let at = compose-time(year, as(<month>, month), day, hour, 0, 0, 0);
-          posix-tz-period(tz, at.%days, at.%nanoseconds)
+          posix-tz-period(tz, at.%microseconds)
+        end method;
+  local method micros (year, month, day, hour)
+          compose-time(year, month, day, hour, 0, 0, 0).%microseconds
         end method;
 
-  let (start-days, start-seconds, offset, abbrev, dst?) = period-at(2030, 7, 4, 12);
-  assert-equal(compose-time(2030, $march, 10, 0, 0, 0, 0).%days, start-days);
-  assert-equal(7 * 3600, start-seconds);
+  let (start, offset, abbrev, dst?) = period-at(2030, 7, 4, 12);
+  assert-equal(micros(2030, $march, 10, 7), start);
   assert-equal(-14400, offset);
   assert-equal("EDT", abbrev);
   assert-true(dst?);
 
-  let (start-days, start-seconds, offset, abbrev, dst?) = period-at(2030, 1, 15, 12);
-  assert-equal(compose-time(2029, $november, 4, 0, 0, 0, 0).%days, start-days);
-  assert-equal(6 * 3600, start-seconds);
+  let (start, offset, abbrev, dst?) = period-at(2030, 1, 15, 12);
+  assert-equal(micros(2029, $november, 4, 6), start);
   assert-equal(-18000, offset);
   assert-equal("EST", abbrev);
   assert-false(dst?);
 
   // Same thing four centuries later.
-  let (start-days, start-seconds, offset, abbrev, dst?) = period-at(2430, 7, 4, 12);
-  assert-equal(compose-time(2430, $march, 10, 0, 0, 0, 0).%days, start-days);
-  assert-equal(7 * 3600, start-seconds);
+  let (start, offset, abbrev, dst?) = period-at(2430, 7, 4, 12);
+  assert-equal(micros(2430, $march, 10, 7), start);
   assert-equal("EDT", abbrev);
 end test;
 
@@ -1166,13 +1168,41 @@ define test test-tzif-transitions ()
   check-zone-at(v1, #[2038, 1, 19, 3, 14, 6], 0, "UTC", #f);
   check-zone-at(v1, #[2038, 1, 19, 3, 14, 7], 3600, "UTC", #t);
   // 64 bit transitions far outside the range of 32 bit ones: roughly the years -124,000 and
-  // 128,000.
+  // 128,000. Both are also outside the range of <time>.
   let v2 = load-test-zone("Test/V2",
                           make-tzif-bytes(transitions: #[-4000000000000, 4000000000000],
                                           transition-types: #[1, 0],
                                           types: two-types));
   check-zone-at(v2, #[2000, 1, 1, 0, 0, 0], 3600, "UTC", #t);
-  check-zone-at(v2, #[130000, 1, 1, 0, 0, 0], 0, "UTC", #f);
+  check-zone-at(v2, #[70000, 1, 1, 0, 0, 0], 3600, "UTC", #t);
+  assert-equal(1, v2.subzones.size);
+  assert-equal($minimum-time, v2.subzones[0].subzone-start-time);
+end test;
+
+// Transitions outside the range of <time>.
+define test test-tzif-transitions-out-of-range ()
+  let types = #[#[0, 0, 0], #[3600, 0, 0]];
+  // The last of several transitions before $minimum-time is the one in effect.
+  let early = load-test-zone("Test/Early",
+                             make-tzif-bytes(transitions: #[-5000000000000, -4000000000000],
+                                             transition-types: #[0, 1],
+                                             types: types));
+  assert-equal(1, early.subzones.size);
+  check-zone-at(early, #[2000, 1, 1, 0, 0, 0], 3600, "UTC", #f);
+  // The footer rule only applies after the last transition, so it is unused if that
+  // transition is after $maximum-time.
+  let late = load-test-zone("Test/Late",
+                            make-tzif-bytes(transitions: #[0, 4000000000000],
+                                            transition-types: #[1, 0],
+                                            types: types,
+                                            footer: "EST5EDT,M3.2.0,M11.1.0"));
+  assert-false(late.zone-rule);
+  check-zone-at(late, #[2030, 7, 1, 0, 0, 0], 3600, "UTC", #f);
+  // Out of range transitions must still be in order.
+  assert-signals(<tzif-error>,
+                 load-test-zone("x", make-tzif-bytes(transitions: #[4000000000000, 0],
+                                                     transition-types: #[1, 0],
+                                                     types: types)));
 end test;
 
 define test test-tzif-indicators ()
@@ -1413,7 +1443,7 @@ define test test-us-eastern-sanity-check (expected-to-fail-reason: "aware zones 
   // 2021-03-14 07:00:00 UTC = 2021-03-14 03:00:00 EDT   isdst=1 +1
 
   // At 2021-03-14T06:59:59.999999999Z is it still EST?
-  let t1 = compose-time(2021, $march, 14, 6, 59, 59, 999_999_999);
+  let t1 = compose-time(2021, $march, 14, 6, 59, 59, 999_999);
   assert-equal(-5 * 60 * 60, zone-offset-seconds(us-eastern, time: t1));
 
   // At 2021-03-14T07:00:00.0Z (one nano later) has it switched to EDT?
@@ -1436,7 +1466,7 @@ define test test-us-eastern-sanity-check (expected-to-fail-reason: "aware zones 
   assert-equal(utc-string, us-eastern-string);
 
   // At 2021-11-07T05:59:59.999999999Z is it still EDT?
-  let t3 = compose-time(2021, $november, 7, 5, 59, 59, 999_999_999);
+  let t3 = compose-time(2021, $november, 7, 5, 59, 59, 999_999);
   assert-equal(-4 * 60 * 60, zone-offset-seconds(us-eastern, time: t3));
 
   // At 2021-11-07T06:00:00.0Z (one nano later) has it switched back to EST?

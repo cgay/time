@@ -176,12 +176,10 @@ end method;
 // made on demand because the rule produces an unbounded number of them.
 define function rule-subzone
     (rule :: <posix-tz>, time :: <time>) => (_ :: <subzone>)
-  let (start-days, start-seconds, offset, abbrev, dst?)
-    = posix-tz-period(rule, time.%days, time.%nanoseconds);
+  let (start-micros, offset, abbrev, dst?)
+    = posix-tz-period(rule, time.%microseconds);
   make(<subzone>,
-       start-time: make(<time>,
-                        days: start-days,
-                        nanoseconds: start-seconds * $nanos/second),
+       start-time: make(<time>, microseconds: start-micros),
        offset-seconds: offset,
        abbrev: abbrev,
        dst?: dst?)

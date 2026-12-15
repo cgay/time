@@ -8,7 +8,7 @@ The TIME library
 .. current-module:: time
 
 This time library is intended as a modernization of Open Dylan's "date" module
-in the "system" library. It has a nanosecond precision and more efficient time
+in the "system" library. It has microsecond precision and more efficient time
 representation, and a more complete API.
 
 Current Status
@@ -17,7 +17,7 @@ Current Status
 * This is **alpha** software.
 * It works only on Linux (possibly on macOS but it hasn't been tried).
 * It works only on 64-bit machines.
-* It can get the current time, to nanosecond precision.
+* It can get the current time, to microsecond precision.
 * It can format times and durations.
 * Fixed-offset timezones work.
 * Support for "aware" timezones is underway. TZif (RFC 9636) files are read in full,
@@ -130,9 +130,17 @@ Each of the following constants is bound to the corresponding instance of
 
    :superclasses: :drm:`<object>`
 
-   :keyword required days: An instance of :drm:`<integer>`.
-   :keyword required nanoseconds: An instance of :drm:`<integer>`.
-   :keyword zone: An instance of :class:`<zone>`.
+   :keyword required microseconds: An instance of :drm:`<integer>`, the number
+      of microseconds since 1970-01-01T00:00:00Z. May be negative.
+
+   An instant in UTC time, with microsecond precision, from
+   :const:`$minimum-time` (-2\ :sup:`61` microseconds from the epoch) to
+   :const:`$maximum-time` (2\ :sup:`61` - 1), which is about 73,000 years
+   either side of 1970. Creating a time outside of that range signals
+   :class:`<time-error>`.
+
+   When a :class:`<duration>` is added to or subtracted from a time the duration
+   is truncated toward zero to whole microseconds.
 
 .. class:: <zone>
    :abstract:
@@ -143,7 +151,7 @@ Each of the following constants is bound to the corresponding instance of
 
 .. generic-function:: compose-time
 
-   :signature: compose-time (y mon d h min sec nano zone) => (_)
+   :signature: compose-time (y mon d h min sec microsecond zone) => (_)
 
    :parameter y: An instance of :drm:`<integer>`.
    :parameter mon: An instance of :class:`<month>`.
@@ -151,7 +159,7 @@ Each of the following constants is bound to the corresponding instance of
    :parameter h: An instance of :drm:`<integer>`.
    :parameter min: An instance of :drm:`<integer>`.
    :parameter sec: An instance of :drm:`<integer>`.
-   :parameter nano: An instance of :drm:`<integer>`.
+   :parameter microsecond: An instance of :drm:`<integer>`.
    :parameter zone: An instance of :class:`<zone>`.
    :value _: An instance of :class:`<time>`.
 
@@ -200,6 +208,9 @@ Each of the following constants is bound to the corresponding instance of
    :parameter format: An instance of :drm:`<object>`.
    :parameter time: An instance of :class:`<time>`.
    :parameter #key zone: An instance of :drm:`<object>`.
+
+   Times have microsecond precision, so in ``{nanos}`` and ``{f7}`` through
+   ``{f9}`` the digits after the sixth are always zeros.
 
 .. method:: format-time
    :specializer: <stream>, <time-format>, <time>
@@ -277,9 +288,12 @@ Each of the following constants is bound to the corresponding instance of
    *input* doesn't specify a zone or offset. Signals :class:`<time-error>` if *input*
    can't be parsed.
 
+   Fractional seconds may have up to nine digits but are truncated to
+   microseconds.
+
 .. generic-function:: time-components
 
-   :signature: time-components (t #key zone) => (y mon d h min sec nano zone dow)
+   :signature: time-components (t #key zone) => (y mon d h min sec microsecond zone dow)
 
    :parameter t: An instance of :class:`<time>`.
    :parameter #key zone: An instance of :const:`<zone>?`.
@@ -289,7 +303,7 @@ Each of the following constants is bound to the corresponding instance of
    :value h: An instance of :drm:`<integer>`.
    :value min: An instance of :drm:`<integer>`.
    :value sec: An instance of :drm:`<integer>`.
-   :value nano: An instance of :drm:`<integer>`.
+   :value microsecond: An instance of :drm:`<integer>`.
    :value zone: An instance of :class:`<zone>`.
    :value dow: An instance of :class:`<day>`.
 

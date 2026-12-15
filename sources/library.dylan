@@ -25,7 +25,7 @@ define module time
     // Time
     <time>,
     time-now,
-    time-components,            // => year, month, day, hour, minute, second, nanosecond
+    time-components,            // => year, month, day, hour, minute, second, microsecond
     $epoch,
     $minimum-time,
     $maximum-time,
@@ -125,8 +125,7 @@ define module %time
 
   // Exports for tests only.
   export
-    %days,
-    %nanoseconds,
+    %microseconds,
     <naive-zone>,
     <aware-zone>,
     <subzone>,

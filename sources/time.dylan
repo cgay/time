@@ -4,19 +4,17 @@ Synopsis: Time and duration implementations (because they're somewhat intertwine
 // --- <time> and its generic functions ---
 
 
-// A <time> represents an instant in UTC time, to nanosecond precision.
+// A <time> represents an instant in UTC time, to microsecond precision.
 define sealed primary class <time> (<object>)
-  // Number of days since the epoch. May be positive or negative.
-  constant slot %days :: <integer>, required-init-keyword: days:;
-
-  // Number of nanoseconds within the day. An non-negative integer.
-  constant slot %nanoseconds :: <integer>, required-init-keyword: nanoseconds:;
+  // Number of microseconds since the epoch, 1970-01-01T00:00:00Z. May be positive or
+  // negative.
+  constant slot %microseconds :: <integer>, required-init-keyword: microseconds:;
 end class;
 
 define method print-object (time :: <time>, stream :: <stream>) => ()
   if (*print-escape?*)
     printing-object (time, stream)
-      format(stream, "%dd %dns UTC", time.%days, time.%nanoseconds);
+      format(stream, "%dus UTC", time.%microseconds);
     end;
   else
     format-time(stream, $rfc3339, time);
@@ -24,7 +22,7 @@ define method print-object (time :: <time>, stream :: <stream>) => ()
 end method;
 
 define constant $epoch :: <time>
-  = make(<time>, days: 0, nanoseconds: 0);
+  = make(<time>, microseconds: 0);
 
 // TODO: as-unix-time (not sure of name yet)
 
@@ -42,14 +40,14 @@ define sealed generic time-components
     (t :: <time>, #key zone)
  => (year :: <integer>, month :: <month>, day-of-month :: <integer>,
      hour :: <integer>, minute :: <integer>, second :: <integer>,
-     nanosecond :: <integer>, day-of-week :: <day>);
+     microsecond :: <integer>, day-of-week :: <day>);
 
 // Create a time from the given components as interpreted for the given
 // `zone`, which defaults to UTC.
 define sealed generic compose-time
     (year :: <integer>, month :: <month>, day :: <integer>,
      hour :: <integer>, minute :: <integer>, second :: <integer>,
-     nanosecond :: <integer>, #key zone)
+     microsecond :: <integer>, #key zone)
  => (t :: <time>);
 
 // The zone in `time` may be overridden by providing the `zone` argument.
@@ -110,6 +108,10 @@ define constant $week :: <duration>   = make(<duration>, nanoseconds: 1_000_000_
 
 // Since zone is used purely for display purposes, it is ignored during
 // arithmetic and comparison operations.
+//
+// A <duration> has nanosecond precision but a <time> only has microsecond precision, so
+// when the two are combined the duration is truncated toward zero to whole microseconds.
+// This keeps (t + d) - d equal to t.
 
 define sealed domain \+ (<duration>, <duration>);
 define sealed domain \+ (<time>, <duration>);
@@ -130,8 +132,7 @@ define sealed domain \< (<time>, <time>);
 // =
 
 define method \= (t1 :: <time>, t2 :: <time>) => (_ :: <boolean>)
-  t1.%days == t2.%days
-    & t1.%nanoseconds == t2.%nanoseconds
+  t1.%microseconds == t2.%microseconds
 end;
 
 define method \= (d1 :: <duration>, d2 :: <duration>) => (_ :: <boolean>)
@@ -139,9 +140,7 @@ define method \= (d1 :: <duration>, d2 :: <duration>) => (_ :: <boolean>)
 end;
 
 define method \< (t1 :: <time>, t2 :: <time>) => (_ :: <boolean>)
-  let days1 = t1.%days;
-  let days2 = t2.%days;
-  days1 < days2 | (days1 == days2 & (t1.%nanoseconds < t2.%nanoseconds))
+  t1.%microseconds < t2.%microseconds
 end;
 
 define method \< (d1 :: <duration>, d2 :: <duration>) => (_ :: <boolean>)
@@ -154,15 +153,7 @@ end method;
 // Ouch. Heap allocating for these is kind of bad. Value types? Mutation?
 
 define method \+ (t :: <time>, d :: <duration>) => (t :: <time>)
-  let total-nanos = d.duration-nanoseconds;
-  let days = floor/(total-nanos, $nanos/day);
-  let nanos = total-nanos - days * $nanos/day;
-  let new-days = t.%days + days;
-  let new-nanos = t.%nanoseconds + nanos;
-  if (abs(new-nanos) >= $nanos/day)
-    new-days := new-days + if (new-nanos < 0) -1 else 1 end;
-  end;
-  make(<time>, days: new-days, nanoseconds: new-nanos)
+  add-microseconds(t, truncate/(d.duration-nanoseconds, 1000))
 end method;
 
 define /* inline */ method \+ (d :: <duration>, t :: <time>) => (t :: <time>)
@@ -178,19 +169,6 @@ end;
 // Returns the difference between time `t1` and time `t2` as a <duration>,
 // which may be negative.
 define method \- (t1 :: <time>, t2 :: <time>) => (d :: <duration>)
-/*
-  let sec1 = t1.%seconds;
-  let sec2 = t2.%seconds;
-  let nano1 = t1.%nanoseconds;
-  let nano2 = t2.%nanoseconds;
-  let seconds = sec1 - sec2;
-  let nanoseconds = nano1 - nano2;
-  if (nanoseconds < 0)
-    seconds := seconds - 1;
-    nanoseconds := 1_000_000_000 + nanoseconds;
-  end;
-  make(<duration>, nanoseconds: nanoseconds)
-    */
   // TODO
   $nanosecond
 end method;
@@ -199,15 +177,26 @@ define method \- (d1 :: <duration>, d2 :: <duration>) => (d :: <duration>)
   make(<duration>, nanoseconds: d1.duration-nanoseconds - d2.duration-nanoseconds)
 end;
 
-define method \- (t :: <time>, d :: <duration>) => (d :: <time>)
-  let (days, nanos) = truncate/(d.duration-nanoseconds, $nanos/day);
-  let days = t.%days - days;
-  let nanos = t.%nanoseconds - nanos;
-  if (nanos < 0)
-    days := days - 1;
-  end;
-  make(<time>, days: days, nanoseconds: nanos)
+define method \- (t :: <time>, d :: <duration>) => (t :: <time>)
+  // Negating a number of microseconds can't overflow since it is 1000 times smaller than
+  // the duration it came from.
+  add-microseconds(t, - truncate/(d.duration-nanoseconds, 1000))
 end method;
+
+// Signals <time-error> if the result is out of the range supported by <time>.
+define function add-microseconds
+    (t :: <time>, micros :: <integer>) => (t :: <time>)
+  let old = t.%microseconds;
+  if (if (micros > 0)
+        old > $maximum-integer - micros
+      else
+        old < $minimum-integer - micros
+      end)
+    time-error("%d microseconds from %s is out of the range supported by <time>",
+               micros, t);
+  end;
+  make(<time>, microseconds: old + micros)
+end function;
 
 // *
 
@@ -251,41 +240,54 @@ define function days-from-civil
   era * $days/era + doe - $epoch-days
 end function;
 
-// Adjust `days` and `nanoseconds` to UTC time by subtracting `offset-nanos`,
-// which could cross a day boundary. To adjust UTC to local pass the negated
-// zone offset instead.  Returns the adjusted days and nanoseconds for
-// constructing a `<time>`.
+// Adjust `days` and `micros` (microseconds within the day) to UTC time by subtracting
+// `offset-micros`, which could cross a day boundary. To adjust UTC to local pass the
+// negated zone offset instead.  Returns the adjusted days and microseconds within the
+// day.
 define inline function adjust-for-zone-offset
-    (days :: <integer>, nanoseconds :: <integer>, offset-nanos :: <integer>)
- => (d :: <integer>, n :: <integer>)
-  let nanos = nanoseconds - offset-nanos;
-  if (nanos >= $nanos/day)
-    days := days + 1;
-    nanos := remainder(nanos, $nanos/day);
-  elseif (nanos < 0)
-    days := days - 1;
-    nanos := nanos + $nanos/day;
+    (days :: <integer>, micros :: <integer>, offset-micros :: <integer>)
+ => (d :: <integer>, m :: <integer>)
+  let (carry, micros) = floor/(micros - offset-micros, $micros/day);
+  values(days + carry, micros)
+end function;
+
+// Make a <time> from a number of days since the epoch and a number of microseconds in
+// [0, $micros/day) within that day. Signals <time-error> if the result is out of the
+// range supported by <time>.
+define function time-from-days
+    (days :: <integer>, micros :: <integer>) => (t :: <time>)
+  let (min-days, min-micros) = floor/($minimum-integer, $micros/day);
+  let (max-days, max-micros) = floor/($maximum-integer, $micros/day);
+  if (days < min-days | (days == min-days & micros < min-micros)
+        | days > max-days | (days == max-days & micros > max-micros))
+    time-error("day %d since the epoch is out of the range supported by <time>", days);
   end;
-  values(days, nanos)
+  // `days * $micros/day` alone overflows on the earliest representable day.
+  make(<time>,
+       microseconds: if (days < 0)
+                       (days + 1) * $micros/day + (micros - $micros/day)
+                     else
+                       days * $micros/day + micros
+                     end)
 end function;
 
 define method compose-time
     (year :: <integer>, mon :: <month>, day :: <integer>, hour :: <integer>,
-     min :: <integer>, sec :: <integer>, nano :: <integer>,
+     min :: <integer>, sec :: <integer>, micro :: <integer>,
      #key zone :: <zone> = $utc)
  => (t :: <time>)
   let days = days-from-civil(year, month-number(mon), day);
-  let nanoseconds = (hour * 60 * 60_000_000_000
-                       + min * 60_000_000_000
-                       + sec * 1_000_000_000
-                       + nano);
+  let micros = (hour * $micros/hour
+                  + min * $micros/minute
+                  + sec * $micros/second
+                  + micro);
   // TODO: this call to zone-offset-seconds ends up calling time-now() if `zone` is
   // aware. We shouldn't need to allocate an extra <time> to make a <time>. Make a
-  // %zone-offset that accepts days and nanos and a %time-now that returns them?
-  let (days, nanoseconds)
-    = adjust-for-zone-offset(days, nanoseconds,
-                             zone-offset-seconds(zone) * $nanos/second);
-  make(<time>, days: days, nanoseconds: nanoseconds)
+  // %zone-offset that accepts microseconds and a %time-now that returns them?
+  let (days, micros)
+    = adjust-for-zone-offset(days, micros,
+                             zone-offset-seconds(zone) * $micros/second);
+  time-from-days(days, micros)
 end method;
 
 // Given a number of days relative to the epoch, either positive or negative, returns the
@@ -308,31 +310,29 @@ define function civil-from-days
   values(y + if (m <= 2) 1 else 0 end, m, d)
 end function;
 
-// $nanos/day should only be used for durations, which use idealized days.
-define constant $nanos/day :: <integer> = 1_000_000_000 * 60 * 60 * 24;
-define constant $nanos/hour :: <integer> = 3_600_000_000_000;
-define constant $nanos/minute :: <integer> =  60_000_000_000;
-define constant $nanos/second :: <integer> =   1_000_000_000;
+// $micros/day should only be used for durations and UTC times, which use idealized days.
+define constant $micros/day :: <integer> = 1_000_000 * 60 * 60 * 24;
+define constant $micros/hour :: <integer> = 3_600_000_000;
+define constant $micros/minute :: <integer> =  60_000_000;
+define constant $micros/second :: <integer> =   1_000_000;
 
 define method time-components
     (t :: <time>, #key zone :: <zone> = $UTC)
  => (y :: <integer>, mon :: <month>, d :: <integer>, h :: <integer>,
-     min :: <integer>, sec :: <integer>, nano :: <integer>, dow :: <day>)
-  let offset-nanos = -(zone-offset-seconds(zone, time: t) * $nanos/second);
-  let (days, nanos) = adjust-for-zone-offset(t.%days, t.%nanoseconds, offset-nanos);
-  // TODO: it would be faster to bit-pack the hour/minute/second/nanos as
-  // separate numbers (30+6+6+5=47 bits required) rather than doing all this
-  // division.
+     min :: <integer>, sec :: <integer>, micro :: <integer>, dow :: <day>)
+  let offset-micros = -(zone-offset-seconds(zone, time: t) * $micros/second);
+  // Split into days first so that applying the offset can't overflow.
+  let (utc-days, utc-micros) = floor/(t.%microseconds, $micros/day);
+  let (days, micros) = adjust-for-zone-offset(utc-days, utc-micros, offset-micros);
+  // TODO: it would be faster to bit-pack the hour/minute/second/micros as
+  // separate numbers rather than doing all this division.
   let (year, month, day) = civil-from-days(days);
   let month = as(<month>, month);
-  let hour = floor/(nanos, $nanos/hour);
-  nanos := nanos - hour * $nanos/hour;
-  let minute = floor/(nanos, $nanos/minute);
-  nanos := nanos - minute * $nanos/minute;
-  let second = floor/(nanos, $nanos/second);
-  let nano = nanos - second * $nanos/second;
+  let (hour, micros) = floor/(micros, $micros/hour);
+  let (minute, micros) = floor/(micros, $micros/minute);
+  let (second, micro) = floor/(micros, $micros/second);
   // Note: we return the zone to mirror encode-time.
-  values(year, month, day, hour, minute, second, nano,
+  values(year, month, day, hour, minute, second, micro,
          // TODO: day of week
          $monday)
 end method;
@@ -344,10 +344,9 @@ end method;
 define method time-now () => (t :: <time>)
   with-stack-structure (spec :: <timespec*>)
     clock-gettime(get-clock-realtime(), spec);
-    let (days, seconds) = floor/(spec.timespec-seconds, 24 * 60 * 60);
     make(<time>,
-         days: days,
-         nanoseconds: seconds * $nanos/second + spec.timespec-nanoseconds)
+         microseconds: spec.timespec-seconds * $micros/second
+                         + floor/(spec.timespec-nanoseconds, 1000))
   end
 end method;
 
@@ -518,10 +517,8 @@ define table $short-name-to-month :: <string-table> = {
 };
 
 define constant $minimum-time :: <time>
-  = make(<time>, days: $minimum-integer, nanoseconds: 0);
+  = make(<time>, microseconds: $minimum-integer); // -2^61
 
 // TODO: this may not be exactly right, considering leap seconds.
 define constant $maximum-time :: <time>
-  = make(<time>,
-         days: $maximum-integer,
-         nanoseconds: duration-nanoseconds($day - $nanosecond));
+  = make(<time>, microseconds: $maximum-integer); // 2^61 - 1

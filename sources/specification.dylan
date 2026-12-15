@@ -133,5 +133,5 @@ end method;
 
 define sideways method make-test-instance
     (class == <time>) => (time :: <time>)
-  make(<time>, days: 0, nanoseconds: 0)
+  make(<time>, microseconds: 0)
 end method;

@@ -93,21 +93,21 @@ define table $time-format-map :: <string-table>
       "PM"     => pair(#"hour", format-uppercase-am-pm),
       "MM"     => pair(#"minute", curry(format-ndigit-int, 2)),
       "SS"     => pair(#"second", curry(format-ndigit-int, 2)),
-      "millis" => pair(#"nanosecond", curry(format-fraction, 3)),
-      "micros" => pair(#"nanosecond", curry(format-fraction, 6)),
-      "nanos"  => pair(#"nanosecond", curry(format-fraction, 9)),
+      "millis" => pair(#"microsecond", curry(format-fraction, 3)),
+      "micros" => pair(#"microsecond", curry(format-fraction, 6)),
+      "nanos"  => pair(#"microsecond", curry(format-fraction, 9)),
       // f = fractional seconds with minimum digits. fN outputs exactly N digits.
-      "f"      => pair(#"nanosecond", format-nanos-with-minimum-digits),
+      "f"      => pair(#"microsecond", format-micros-with-minimum-digits),
       // Not sure if some of these will be used, but might as well be complete.
-      "f1"     => pair(#"nanosecond", curry(format-fraction, 1)),
-      "f2"     => pair(#"nanosecond", curry(format-fraction, 2)),
-      "f3"     => pair(#"nanosecond", curry(format-fraction, 3)),
-      "f4"     => pair(#"nanosecond", curry(format-fraction, 4)),
-      "f5"     => pair(#"nanosecond", curry(format-fraction, 5)),
-      "f6"     => pair(#"nanosecond", curry(format-fraction, 6)),
-      "f7"     => pair(#"nanosecond", curry(format-fraction, 7)),
-      "f8"     => pair(#"nanosecond", curry(format-fraction, 8)),
-      "f9"     => pair(#"nanosecond", curry(format-fraction, 9)),
+      "f1"     => pair(#"microsecond", curry(format-fraction, 1)),
+      "f2"     => pair(#"microsecond", curry(format-fraction, 2)),
+      "f3"     => pair(#"microsecond", curry(format-fraction, 3)),
+      "f4"     => pair(#"microsecond", curry(format-fraction, 4)),
+      "f5"     => pair(#"microsecond", curry(format-fraction, 5)),
+      "f6"     => pair(#"microsecond", curry(format-fraction, 6)),
+      "f7"     => pair(#"microsecond", curry(format-fraction, 7)),
+      "f8"     => pair(#"microsecond", curry(format-fraction, 8)),
+      "f9"     => pair(#"microsecond", curry(format-fraction, 9)),
 
       "zone"     => pair(#"zone", format-zone-name),       // UTC, PST, etc
 
@@ -121,15 +121,15 @@ define table $time-format-map :: <string-table>
       "weekday" => pair(#"day-of-wook", format-long-weekday),
      };
 
-define function format-nanos-with-minimum-digits
-    (stream :: <stream>, nanos :: <integer>) => ()
-  if (nanos == 0)
+define function format-micros-with-minimum-digits
+    (stream :: <stream>, micros :: <integer>) => ()
+  if (micros == 0)
     // Since the '.' must be a literal string in the formatter, provided by the
-    // user, we need to output something even if nanos are 0.
+    // user, we need to output something even if micros are 0.
     write-element(stream, '0');
   else
     // We could do fewer divisions than this. Binary search, essentially.
-    iterate loop(n = nanos, i = 9)
+    iterate loop(n = micros, i = 6)
       let (q, r) = floor/(n, 10);
       if (r == 0)
         loop(q, i - 1)
@@ -141,9 +141,14 @@ define function format-nanos-with-minimum-digits
 end function;
 
 // Writes the first `digits` digits of the fraction of a second, truncating the rest.
+// Since a <time> has microsecond precision, any digits after the sixth are zero.
 define function format-fraction
-    (digits :: <integer>, stream :: <stream>, nanos :: <integer>) => ()
-  let n = floor/(nanos, 10 ^ (9 - digits));
+    (digits :: <integer>, stream :: <stream>, micros :: <integer>) => ()
+  let n = if (digits <= 6)
+            floor/(micros, 10 ^ (6 - digits))
+          else
+            micros * 10 ^ (digits - 6)
+          end;
   write(stream, integer-to-string(n, size: digits, fill: '0'));
 end function;
 
@@ -266,7 +271,7 @@ define method format-time
     (stream :: <stream>, fmt :: <sequence>, time :: <time>, #key zone :: <zone>?)
  => ()
   let zone :: <zone> = zone | $utc;
-  let (year, month, day-of-month, hour, minute, second, nanosecond, day-of-week)
+  let (year, month, day-of-month, hour, minute, second, microsecond, day-of-week)
     = time-components(time, zone: zone);
   for (item in fmt)
     select (item by instance?)
@@ -282,7 +287,7 @@ define method format-time
                    #"hour"         => hour;
                    #"minute"       => minute;
                    #"second"       => second;
-                   #"nanosecond"   => nanosecond;
+                   #"microsecond"  => microsecond;
                    #"day-of-week"  => day-of-week;
                    #"zone"         => zone;
                  end;
@@ -311,6 +316,8 @@ define table $zone-abbreviation-hours :: <string-table>
 
 // Parse `input` as described by `format`, which must match all of `input`. Components
 // that aren't in the format default to the start of 1970.
+//
+// Fractional seconds may have up to nine digits but are truncated to microseconds.
 //
 // "{zone}" accepts one of the abbreviations in $zone-abbreviation-hours, a numeric
 // offset, or the name of a zone known to `find-zone`. The `zone` argument is only used
@@ -479,12 +486,12 @@ define method parse-time
     time-error("invalid time %=: a component is out of range", input);
   end;
   let days = days-from-civil(year, month, day);
-  let day-nanos = (hour * $nanos/hour + minute * $nanos/minute
-                     + second * $nanos/second + nanos);
+  let day-micros = (hour * $micros/hour + minute * $micros/minute
+                      + second * $micros/second + floor/(nanos, 1000));
   local method to-utc (offset-seconds :: <integer>) => (t :: <time>)
-          let (days, nanos)
-            = adjust-for-zone-offset(days, day-nanos, offset-seconds * $nanos/second);
-          make(<time>, days: days, nanoseconds: nanos)
+          let (days, micros)
+            = adjust-for-zone-offset(days, day-micros, offset-seconds * $micros/second);
+          time-from-days(days, micros)
         end;
   if (offset)
     to-utc(offset)

@@ -355,7 +355,8 @@ define function decode-tzif-data-block
                        4 => bytes-to-int32;
                        8 => bytes-to-int64;
                      end;
-  let previous-time :: <time>? = #f;
+  let previous-transition = #f;         // in seconds, maybe a ga/<integer>
+  let beyond-maximum-time? = #f;
   for (i from 0 below tzif.tzif-time-count)
     let transition-time = bytes-to-int(data, trans-time-start + (i * time-size), "transtime");
     let local-time-type-index = data[trans-type-start + i];
@@ -364,38 +365,52 @@ define function decode-tzif-data-block
                    " local time types",
                  source, i, local-time-type-index, tzif.tzif-type-count);
     end;
-    let time = seconds-to-time(tzif, transition-time, "transition time");
-    if (previous-time & ~(previous-time < time))
-      tzif-error("%s: transition times must be strictly increasing but transition %d (%s)"
-                   " is not after the one before it (%s)",
-                 source, i, time, previous-time);
+    if (previous-transition & ~(previous-transition < transition-time))
+      tzif-error("%s: transition times must be strictly increasing but transition %d (%=)"
+                   " is not after the one before it (%=)",
+                 source, i, transition-time, previous-transition);
     end;
-    previous-time := time;
-    let subzone = make(<subzone>,
-                       start-time: time,
-                       offset-seconds: local-offsets[local-time-type-index],
-                       abbrev: local-abbrevs[local-time-type-index],
-                       dst?: local-dsts[local-time-type-index]);
-    add!(subzones, subzone);
+    previous-transition := transition-time;
+    // A file may contain transitions that are out of the range of <time>. (RFC 9636
+    // suggests -2^59 seconds as the earliest one.)
+    let (time, range) = seconds-to-time(transition-time);
+    if (range == #"after")
+      // No representable time is affected by this transition.
+      beyond-maximum-time? := #t;
+    else
+      let subzone = make(<subzone>,
+                         start-time: time,
+                         offset-seconds: local-offsets[local-time-type-index],
+                         abbrev: local-abbrevs[local-time-type-index],
+                         dst?: local-dsts[local-time-type-index]);
+      if (range == #"before")
+        // In effect from the earliest representable time, so it replaces the oldest
+        // subzone.
+        subzones[0] := subzone;
+      else
+        add!(subzones, subzone);
+      end;
+    end;
   end for;
   make(<aware-zone>,
        name: tzif.tzif-zone-name,
        subzones: reverse!(subzones),
-       rule: rule)
+       // The footer rule only applies after the last transition.
+       rule: ~beyond-maximum-time? & rule)
 end function;
 
 // Convert `seconds`, a number of seconds since the epoch that may be too large for a
-// native integer, to a <time>. Signals <tzif-error> if it is out of range.
+// native integer, to a <time>. The second value says whether `seconds` is in the range
+// supported by <time>. If it is before or after that range the returned time is
+// $minimum-time or $maximum-time, respectively.
 define function seconds-to-time
-    (tzif :: <tzif>, seconds, what :: <string>) => (time :: <time>)
-  // We get a potentially extended integer back from bytes-to-int64 but here, after
-  // flooring, the days should be a native Dylan integer.
-  let (days, seconds-in-day) = ga/floor/(seconds, 86400);
-  unless (instance?(days, <integer>) & instance?(seconds-in-day, <integer>))
-    tzif-error("%s: %s %= is out of the range supported by <time>",
-               tzif.tzif-source, what, seconds);
-  end;
-  make(<time>, days: days, nanoseconds: seconds-in-day * 1_000_000_000)
+    (seconds) => (time :: <time>, range :: one-of(#"before", #"within", #"after"))
+  let micros = ga/*(seconds, $micros/second);
+  case
+    micros < $minimum-integer => values($minimum-time, #"before");
+    $maximum-integer < micros => values($maximum-time, #"after");
+    otherwise => values(make(<time>, microseconds: micros), #"within");
+  end
 end function;
 
 define function decode-local-time-types
