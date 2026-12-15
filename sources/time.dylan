@@ -234,6 +234,11 @@ end method;
 define constant $days/era = 146097;   // days per 400-year era
 define constant $epoch-days = 719468; // days between 0000-03-01 and 1970-01-01
 
+// The number of days from March 1 to the first of each month, January first. This is the
+// "m', days after m'-01" table at http://howardhinnant.github.io/date_algorithms.html.
+define constant $days-before-month :: <simple-object-vector>
+  = #[306, 337, 0, 31, 61, 92, 122, 153, 184, 214, 245, 275];
+
 // Given year, month, and day, return the number of days since Gregorian 1970-01-01.
 // Negative values indicate days prior to 1970-01-01.
 define function days-from-civil
@@ -241,9 +246,7 @@ define function days-from-civil
   let y = y - if (m <= 2) 1 else 0 end; // year begins March 1 for leap year convenience
   let era = floor/(if (y >= 0) y else y - 399 end, 400);
   let yoe = y - era * 400;                                         // [0, 399]
-  // TODO: vector lookup probably faster: v[m] + d - 1
-  // See "month, m', days after m'-01" table in blog.
-  let doy = floor/(153 * iff(m > 2, m - 3, m + 9) + 2, 5) + d - 1; // [0, 365]
+  let doy = $days-before-month[m - 1] + d - 1;                     // [0, 365]
   let doe = yoe * 365 + floor/(yoe, 4) - floor/(yoe, 100) + doy;   // [0, 146096]
   era * $days/era + doe - $epoch-days
 end function;

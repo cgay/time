@@ -342,3 +342,24 @@ define test test-format-fractional-seconds ()
   assert-equal(parse-time("2030-07-04T16:00:00.123456Z"),
                parse-time("2030-07-04T16:00:00.123456789Z"));
 end test;
+
+// compose-time counts days correctly: every date in these years is one day after the one
+// before it, including around leap days and the centuries.
+define test test-consecutive-days ()
+  let previous = compose-time(1899, $december, 31, 0, 0, 0, 0);
+  let wrong = #();
+  for (year from 1899 + 1 to 2105)
+    let leap? = modulo(year, 4) == 0 & (modulo(year, 100) ~== 0 | modulo(year, 400) == 0);
+    for (number from 1 to 12)
+      let month = as(<month>, number);
+      for (day from 1 to month-days(month) + if (leap? & number == 2) 1 else 0 end)
+        let time = compose-time(year, month, day, 0, 0, 0, 0);
+        if (time ~= previous + $day)
+          wrong := pair(time, wrong);
+        end;
+        previous := time;
+      end;
+    end;
+  end;
+  assert-equal(#(), wrong);
+end test;
