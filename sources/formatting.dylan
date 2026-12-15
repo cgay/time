@@ -111,11 +111,10 @@ define table $time-format-map :: <string-table>
 
       "zone"     => pair(#"zone", format-zone-name),       // UTC, PST, etc
 
-      // TODO: these fail for <aware-zone>s. Need some refactoring to make sure the
-      // offset is found for the correct time.
-      "offset"   => pair(#"zone", rcurry(format-zone-offset, colon?: #f, utc-name: #f)), // +0000
-      "offset:"  => pair(#"zone", rcurry(format-zone-offset, colon?: #t, utc-name: #f)), // +00:00
-      "offset:Z" => pair(#"zone", rcurry(format-zone-offset, colon?: #t, utc-name: "Z")), // Z or +02:00
+      // These are given the offset in effect at the time being formatted.
+      "offset"   => pair(#"offset", rcurry(format-zone-offset, colon?: #f, utc-name: #f)), // +0000
+      "offset:"  => pair(#"offset", rcurry(format-zone-offset, colon?: #t, utc-name: #f)), // +00:00
+      "offset:Z" => pair(#"offset", rcurry(format-zone-offset, colon?: #t, utc-name: "Z")), // Z or +02:00
 
       "day"     => pair(#"day-of-week", format-short-weekday),
       "weekday" => pair(#"day-of-wook", format-long-weekday),
@@ -181,7 +180,7 @@ end function;
 
 define method format-zone-name
     (stream :: <stream>, zone :: <naive-zone>)
-  format-zone-offset(stream, zone);
+  format-zone-offset(stream, zone-offset-seconds(zone), colon?: #f, utc-name: #f);
 end method;
 
 define method format-zone-name
@@ -189,12 +188,11 @@ define method format-zone-name
   write(stream, zone.zone-name);
 end method;
 
-// See RFC 3339 time-zone BNF
-define method format-zone-offset
-    (stream :: <stream>, zone :: <naive-zone>,
+// Writes `offset`, in seconds east of UTC. See RFC 3339 time-zone BNF.
+define function format-zone-offset
+    (stream :: <stream>, offset :: <integer>,
      #key colon? :: <boolean>, utc-name :: <string>?)
  => ()
-  let offset = zone-offset-seconds(zone);
   if (offset == 0 & utc-name)
     write(stream, utc-name);
   else
@@ -213,10 +211,7 @@ define method format-zone-offset
       format-ndigit-int(2, stream, second);
     end;
   end;
-end method;
-
-// TODO: format-zone-offset for <aware-zone>. It needs to receive the reference
-// time to calculate the offset.
+end function;
 
 define /* inline */ function format-short-weekday
     (stream :: <stream>, day :: <day>) => ()
@@ -290,6 +285,7 @@ define method format-time
                    #"microsecond"  => microsecond;
                    #"day-of-week"  => day-of-week;
                    #"zone"         => zone;
+                   #"offset"       => zone-offset-seconds(zone, time: time);
                  end;
              let formatter :: <function> = item.tail;
              formatter(stream, value);

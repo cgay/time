@@ -130,4 +130,31 @@ define test test-rfc3339-format ()
                end);
 end test;
 
+// The offset written for an aware zone is the one in effect at the formatted time, not the
+// one in effect now.
+define test test-format-aware-zone ()
+  let change = compose-time(2000, $january, 1, 0, 0, 0, 0);
+  let zone = make(<aware-zone>,
+                  name: "Test/Zone",
+                  subzones: vector(make(<subzone>,
+                                        start-time: change,
+                                        offset-seconds: 0,
+                                        abbrev: "B",
+                                        dst?: #f),
+                                   make(<subzone>,
+                                        start-time: $minimum-time,
+                                        offset-seconds: -5 * 60 * 60,
+                                        abbrev: "A",
+                                        dst?: #f)));
+  local method formatted (time, fmt)
+          with-output-to-string (s)
+            format-time(s, fmt, time, zone: zone)
+          end
+        end method;
+  assert-equal("1969-12-31T19:00:00.0-05:00", formatted($epoch, $rfc3339));
+  assert-equal("2000-01-01T00:00:00.0Z", formatted(change, $rfc3339));
+  assert-equal("-0500 -05:00", formatted($epoch, "{offset} {offset:}"));
+  assert-equal("+0000 +00:00", formatted(change, "{offset} {offset:}"));
+end test;
+
 run-test-application();

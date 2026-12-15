@@ -21,7 +21,7 @@ Current Status
 * It can format times and durations.
 * Fixed-offset timezones work.
 * Support for "aware" timezones is underway. TZif (RFC 9636) files are read in full,
-  including the footer rules, but formatting with aware zones is unfinished.
+  including the footer rules, but composing times in aware zones is unfinished.
 * The API should be considered provisional.
 
 You have been warned. Enjoy!
