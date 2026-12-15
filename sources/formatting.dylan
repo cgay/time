@@ -3,7 +3,9 @@ Synopsis: Parsing and formatting times and durations.
 
 // --- Time formatting ---
 
-// Describes a format for outputting a <time>. See $rfc3339 below for an example.
+// Describes a format for writing and reading a <time>. See $rfc3339 below for an example
+// and $time-format-map for the components. Signals <time-error> if the string is empty,
+// names an unknown component, or has an unmatched "}".
 define class <time-format> (<object>)
   constant slot time-format-string :: <string>,
     required-init-keyword: string:;
@@ -266,7 +268,8 @@ define /* inline */ function format-long-month-name
   write(stream, month.month-long-name);
 end function;
 
-// RFC 3339 format, using the fewest possible digits for fractional seconds.
+// RFC 3339 format, using the fewest possible digits for fractional seconds. When parsing,
+// the fraction is required and "T" and "Z" must be upper case.
 define constant $rfc3339 :: <time-format>
   = make(<time-format>, string: "{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{f}{offset:Z}");
 
@@ -278,6 +281,8 @@ define constant $rfc3339-milliseconds :: <time-format>
 define constant $rfc3339-microseconds :: <time-format>
   = make(<time-format>, string: "{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{micros}{offset:Z}");
 
+// Write `time` to `stream` as described by the format, showing the date and time of day in
+// `zone` (UTC by default) and the offset the zone has at that instant.
 define /* inline */ method format-time
     (stream :: <stream>, fmt :: <time-format>, time :: <time>, #key zone :: <zone>?)
  => ()
@@ -341,7 +346,8 @@ define table $zone-abbreviation-hours :: <string-table>
       "PST" => -8, "PDT" => -7 };
 
 // Parse `input` as described by `format`, which must match all of `input`. Components
-// that aren't in the format default to the start of 1970.
+// that aren't in the format default to the start of 1970. Signals <time-error> if the
+// input doesn't match or a component is out of range.
 //
 // Fractional seconds may have up to nine digits but are truncated to microseconds.
 //

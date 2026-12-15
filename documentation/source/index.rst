@@ -26,11 +26,6 @@ Current Status
 
 You have been warned. Enjoy!
 
-.. note:: This documentation contains little more than the stubs auto-generated
-          by :command:`export -format rst interface-reference`. Use the sauce,
-          Luke.
-
-
 Reference
 =========
 
@@ -630,25 +625,153 @@ The next two functions exist mainly for the ``tzifdump`` program.
    times, if any. The format is for people and may change. It is not defined for
    naive zones such as :const:`$utc`.
 
-.. constant:: $rfc3339
+Formatting and parsing
+----------------------
 
-.. constant:: $rfc3339-microseconds
+.. code-block:: dylan
 
-.. constant:: $rfc3339-milliseconds
+   let t = parse-time("2024-07-04T12:30:00.0-04:00");
+   format-time(*standard-output*, "{weekday}, {month} {dd} at {HH}:{MM}", t);
+   // Thursday, July 04 at 16:30   (in UTC)
+   format-time(*standard-output*, $rfc3339, t, zone: find-zone("Asia/Kolkata"));
+   // 2024-07-04T22:00:00.0+05:30
 
 .. class:: <time-format>
 
    :superclasses: :drm:`<object>`
 
-   :keyword parsed: An instance of :drm:`<sequence>`.
-   :keyword required string: An instance of :drm:`<string>`.
+   :keyword required string: An instance of :drm:`<string>`, the description of
+      the format.
+   :keyword parsed: For internal use.
 
-   In the format string ``{name}`` stands for a component of a time, such as
-   ``{yyyy}``, and ``{{`` and ``}}`` stand for literal braces.
+   A parsed time format, used by :func:`format-time` and :func:`parse-time`.
+   Make one when a format will be used repeatedly, so that it is parsed only
+   once:
 
-   ``{yyyy}`` numbers years as in ISO 8601, so the year before 1 is 0. To write
-   an era instead, use ``{yoe}``, the year of the era, with ``{AD}`` or ``{BC}``
-   (which both write AD or BC), or with ``{CE}`` or ``{BCE}``.
+   .. code-block:: dylan
+
+      define constant $log-format
+        = make(<time-format>, string: "{yyyy}-{mm}-{dd} {HH}:{MM}:{SS}.{millis}");
+
+   In the string ``{name}`` stands for a component of a time, ``{{`` and ``}}``
+   stand for literal braces, and everything else is literal text. Signals
+   :class:`<time-error>` for an empty string, an unknown component name, or a
+   ``}`` that doesn't close a component. (A ``{`` that is never closed is not
+   reported: the brace is dropped and what follows it is literal text.)
+
+   =============================== ============================================
+   Component                       Meaning
+   =============================== ============================================
+   ``{yyyy}``                      Year, at least 4 characters
+   ``{yy}``                        Last two digits of the year
+   ``{yoe}``                       Year of the era, always positive
+   ``{AD}`` ``{BC}``               Era, written "AD" or "BC" (either name)
+   ``{CE}`` ``{BCE}``              Era, written "CE" or "BCE" (either name)
+   ``{mm}``                        Month, 01 to 12
+   ``{mon}`` ``{month}``           Month name: "Jan", "January"
+   ``{dd}``                        Day of the month, 01 to 31
+   ``{day}`` ``{weekday}``         Day of the week: "Mon", "Monday"
+   ``{HH}``                        Hour, 00 to 23
+   ``{hh}``                        Hour, 00 to 11 (noon and midnight are 00)
+   ``{am}`` ``{pm}``               "am" or "pm" (either name)
+   ``{AM}`` ``{PM}``               "AM" or "PM" (either name)
+   ``{MM}``                        Minute, 00 to 59
+   ``{SS}``                        Second, 00 to 59
+   ``{millis}``                    Milliseconds, 3 digits
+   ``{micros}``                    Microseconds, 6 digits
+   ``{nanos}``                     Nanoseconds, 9 digits
+   ``{f}``                         Fraction of a second, as few digits as
+                                   possible but at least one
+   ``{f1}`` to ``{f9}``            Fraction of a second, exactly that many
+                                   digits
+   ``{zone}``                      For a naive zone, its offset as ``+hhmm``;
+                                   for an aware zone, its name
+   ``{offset}``                    Offset as ``+hhmm``
+   ``{offset:}``                   Offset as ``+hh:mm``
+   ``{offset:Z}``                  Like ``{offset:}`` but "Z" when it is zero
+   =============================== ============================================
+
+   ``{f}``, ``{millis}``, and the others don't include the decimal point; write
+   it in the format. Digits beyond microseconds are always zeros, and extra
+   digits are truncated, not rounded. Offsets that aren't whole minutes get two
+   more digits for the seconds.
+
+   ``{yyyy}`` numbers years as in ISO 8601, so the year before 1 is 0. Years
+   before 0 or after 9999 can be formatted (year -5 is written "-005") but not
+   parsed. To write an era instead, use ``{yoe}`` with ``{AD}``, ``{BC}``,
+   ``{CE}``, or ``{BCE}``.
+
+.. constant:: $rfc3339
+
+   The :class:`<time-format>`
+   ``{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{f}{offset:Z}``, as in
+   "1970-01-01T00:00:00.0Z". This is RFC 3339 with as few fraction digits as
+   possible, but note that when parsing with it the fraction is **required** and
+   "T" and "Z" must be upper case, both stricter than the RFC.
+
+.. constant:: $rfc3339-milliseconds
+
+   Like :const:`$rfc3339` with exactly three fraction digits.
+
+.. constant:: $rfc3339-microseconds
+
+   Like :const:`$rfc3339` with exactly six fraction digits.
+
+.. generic-function:: format-time
+
+   :signature: format-time (stream format time #key zone) => ()
+
+   :parameter stream: An instance of ``<stream>``.
+   :parameter format: A :class:`<time-format>`, or a :drm:`<string>` describing
+      one.
+   :parameter time: An instance of :class:`<time>`.
+   :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
+
+   Writes *time* to *stream* as described by *format*, showing the local date and
+   time in *zone* and the offset that the zone has at that instant. A string
+   *format* is parsed on every call.
+
+.. generic-function:: parse-time
+
+   :signature: parse-time (input #key format zone) => (time)
+
+   :parameter input: An instance of :drm:`<string>`.
+   :parameter #key format: A :class:`<time-format>`, by default
+      :const:`$rfc3339`.
+   :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
+   :value time: An instance of :class:`<time>`.
+
+   Parses *input*, all of which must match *format*. Signals
+   :class:`<time-error>` if it doesn't, or if a component is out of range (such
+   as February 30). Components that aren't in the format are those of
+   1970-01-01T00:00:00.
+
+   *zone* is only used when *input* doesn't specify a zone or offset. Local times
+   that are skipped or repeated are treated as by :func:`compose-time`.
+
+   * Numeric components must have the full number of digits shown above.
+     ``{f}`` accepts one to nine; fractions are truncated to microseconds.
+   * Month and day names must be capitalized as they are written. The day of the
+     week is not checked against the date. The case of "am", "pm", and the era
+     names is ignored.
+   * ``{yy}`` values 69 to 99 are 19xx and 00 to 68 are 20xx.
+   * With ``{hh}``, include one of the am/pm components; without it the time is
+     taken to be in the morning.
+   * A second of 60 (a leap second) is accepted and rolls over into the next
+     minute.
+   * An offset component accepts "Z" or a sign followed by hours and minutes,
+     with or without a colon, and optional seconds.
+   * ``{zone}`` accepts a numeric offset such as ``+05:30``, the name of a zone
+     known to :func:`find-zone`, or one of the abbreviations UT, UTC, GMT, Z,
+     EST, EDT, CST, CDT, MST, MDT, PST, and PDT. Other abbreviations are rejected
+     because they are ambiguous.
+
+   .. code-block:: dylan
+
+      parse-time("04/07/2024 09:05 pm",
+                 format: make(<time-format>, string: "{dd}/{mm}/{yyyy} {hh}:{MM} {pm}"),
+                 zone: find-zone("Europe/London"))
+      // => 2024-07-04T20:05:00.0Z
 
 .. generic-function:: format-duration
 
@@ -656,57 +779,55 @@ The next two functions exist mainly for the ``tzifdump`` program.
 
    :parameter stream: An instance of ``<stream>``.
    :parameter duration: An instance of :class:`<duration>`.
-   :parameter #key long?: An instance of :drm:`<boolean>`.
+   :parameter #key long?: An instance of :drm:`<boolean>`, by default ``#f``.
 
-.. generic-function:: format-time
+   Writes *duration* to *stream*. A negative duration is a "-" followed by its
+   absolute value.
 
-   :signature: format-time (stream format time #key zone) => ()
+   The short form uses the units w, d, h, m, s, ms, u (microseconds), and ns,
+   omitting those that are zero: ``1w1d3h1ms``. Zero is ``0s``. It can be read
+   back by :func:`parse-duration`.
 
-   :parameter stream: An instance of ``<stream>``.
-   :parameter format: An instance of :drm:`<object>`.
-   :parameter time: An instance of :class:`<time>`.
-   :parameter #key zone: An instance of :drm:`<object>`.
-
-   Times have microsecond precision, so in ``{nanos}`` and ``{f7}`` through
-   ``{f9}`` the digits after the sixth are always zeros.
-
-.. method:: format-time
-   :specializer: <stream>, <time-format>, <time>
-
-.. method:: format-time
-   :specializer: <stream>, <string>, <time>
-
-.. method:: format-time
-   :specializer: <stream>, <sequence>, <time>
+   The long form spells out weeks, days, hours, and minutes, and writes the rest
+   as a decimal number of seconds: ``1 week 2 days 1 hour 3.5 seconds``. The
+   word "seconds" is always plural. :func:`parse-duration` can't read a
+   fractional number of seconds.
 
 .. generic-function:: parse-duration
 
-   :signature: parse-duration (s #key start end) => (d end-position)
+   :signature: parse-duration (string #key start end) => (duration end-position)
 
-   :parameter s: An instance of :drm:`<string>`.
-   :parameter #key start: An instance of :drm:`<integer>`.
-   :parameter #key end: An instance of :drm:`<integer>`.
-   :value d: An instance of :class:`<duration>`.
+   :parameter string: An instance of :drm:`<string>`.
+   :parameter #key start: An instance of :drm:`<integer>`, by default 0.
+   :parameter #key end: An instance of :drm:`<integer>`, by default the size of
+      *string*.
+   :value duration: An instance of :class:`<duration>`.
    :value end-position: An instance of :drm:`<integer>`.
 
-.. generic-function:: parse-time
+   Parses a sequence of integers each followed by a unit, such as "90 minutes" or
+   "1h 30m", starting at *start*, and returns their sum and the index just past
+   the last unit read. Parsing stops at the first thing that isn't a number and
+   unit; signals :class:`<time-error>` if nothing was read.
 
-   :signature: parse-time (input #key format zone) => (time)
+   A unit runs up to the next digit or white space, so punctuation touching it
+   ("5s," or "5s.") makes it unrecognized. Units are matched ignoring case:
 
-   :parameter input: An instance of :drm:`<string>`.
-   :parameter #key format: An instance of :class:`<time-format>`.
-   :parameter #key zone: An instance of :class:`<zone>`.
-   :value time: An instance of :class:`<time>`.
+   * weeks, week, w
+   * days, day, d
+   * hours, hour, hrs, hr, h
+   * minutes, minute, min, m
+   * seconds, second, sec, s
+   * milliseconds, millisecond, millis, milli, msec, ms
+   * microseconds, microsecond, micros, micro, usec, u
+   * nanoseconds, nanosecond, nanos, nano, ns, n
 
-   All of *input* must match *format*, which defaults to :const:`$rfc3339`. The
-   ``{zone}`` component accepts a numeric offset, the name of a zone, or one of the
-   abbreviations UT, UTC, GMT, Z, EST, EDT, CST, CDT, MST, MDT, PST, and PDT. Other
-   abbreviations are rejected because they are ambiguous. *zone* is only used when
-   *input* doesn't specify a zone or offset. Signals :class:`<time-error>` if *input*
-   can't be parsed.
+   White space is optional, units may appear in any order and more than once, and
+   only integers are accepted. A "-" before the first number negates the whole
+   duration. (A sign on a later number applies to that number only.)
 
-   Fractional seconds may have up to nine digits but are truncated to
-   microseconds.
+   .. code-block:: dylan
+
+      let (d, pos) = parse-duration("-1h 30m");  // -90 minutes, pos = 7
 
 
 Indices and tables
