@@ -156,13 +156,16 @@ end test;
 
 // Make a directory to use as the root of the file system, containing the file `name`
 // (e.g., "etc/timezone") with `contents`. Returns the root in the form expected by the
-// find-zone-from-* functions.
+// find-zone-from-* functions. Each call makes a different root.
+define variable *test-root-count* :: <integer> = 0;
+
 define function make-test-root
     (name :: <string>, contents :: <string>) => (root :: <string>)
-  let root = as(<string>, test-temp-directory());
+  *test-root-count* := *test-root-count* + 1;
+  let root = format-to-string("%sroot%d/", test-temp-directory(), *test-root-count*);
   let path = concatenate(root, name);
   ensure-directories-exist(as(<file-locator>, path));
-  with-open-file (stream = path, direction: #"output", if-exists: #"overwrite")
+  with-open-file (stream = path, direction: #"output", if-exists: #"truncate")
     write(stream, contents);
   end;
   root
@@ -179,4 +182,20 @@ define test test-find-zone-from-etc-timezone ()
   let root = make-test-root("etc/timezone", "");
   assert-false(find-zone-from-etc-timezone(root));
   assert-false(find-zone-from-etc-timezone("/no/such/directory/"));
+end test;
+
+define test test-find-zone-from-etc-sysconfig-clock ()
+  let paris = find-zone("Europe/Paris");
+  for (item in #[#["etc/sysconfig/clock", "ZONE=\"Europe/Paris\"\nUTC=true\n"],
+                 #["etc/sysconfig/clock", "# Comment\nTIMEZONE = 'Europe/Paris'\n"],
+                 #["etc/conf.d/clock", "TIMEZONE=Europe/Paris\n"]])
+    let (file, contents) = apply(values, item);
+    let root = make-test-root(file, contents);
+    assert-equal(paris, find-zone-from-etc-sysconfig-clock(root), contents);
+  end;
+  for (contents in #["", "UTC=true\n", "ZONE=Nowhere/Special\n",
+                     "#ZONE=Europe/Paris\n"])
+    let root = make-test-root("etc/sysconfig/clock", contents);
+    assert-false(find-zone-from-etc-sysconfig-clock(root), contents);
+  end;
 end test;

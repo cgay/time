@@ -129,6 +129,7 @@ define module %time
     %microseconds,
     find-zone-from-environment,
     find-zone-from-etc-timezone,
+    find-zone-from-etc-sysconfig-clock,
     <naive-zone>,
     <aware-zone>,
     <subzone>,

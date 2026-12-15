@@ -132,9 +132,30 @@ define function configuration-lines
   end
 end function;
 
+// Red Hat, SUSE, and Gentoo derivatives have had the zone name in a shell variable
+// assignment such as ZONE="America/New_York" in one of these files.
 define function find-zone-from-etc-sysconfig-clock
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  block (return)
+    for (file in #["etc/sysconfig/clock", "etc/conf.d/clock"])
+      for (line in configuration-lines(concatenate(root-directory, file)))
+        let parts = split(line, '=');
+        if (parts.size == 2
+              & member?(strip(parts[0]), #["ZONE", "TIMEZONE"], test: \=))
+          let value = strip(parts[1]);
+          // Remove the quotes, if any.
+          if (value.size >= 2 & (value[0] == '"' | value[0] == '\'')
+                & value[value.size - 1] == value[0])
+            value := copy-sequence(value, start: 1, end: value.size - 1);
+          end;
+          let zone = find-zone(value);
+          if (zone)
+            return(zone);
+          end;
+        end;
+      end;
+    end;
+  end
 end function;
 
 // systemd distributions use symlinks that include the zone name.
