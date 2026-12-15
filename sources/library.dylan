@@ -130,6 +130,7 @@ define module %time
     find-zone-from-environment,
     find-zone-from-etc-timezone,
     find-zone-from-etc-sysconfig-clock,
+    find-zone-from-etc-localtime,
     <naive-zone>,
     <aware-zone>,
     <subzone>,

@@ -170,9 +170,11 @@ define function find-zone-from-systemd-link
   end
 end function;
 
+// The last resort: load /etc/localtime itself. There is no way to know the name of the
+// zone, so it is called "localtime".
 define function find-zone-from-etc-localtime
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  load-zone-file("localtime", concatenate(root-directory, "etc/localtime"))
 end function;
 
 

@@ -199,3 +199,23 @@ define test test-find-zone-from-etc-sysconfig-clock ()
     assert-false(find-zone-from-etc-sysconfig-clock(root), contents);
   end;
 end test;
+
+define test test-find-zone-from-etc-localtime ()
+  let root = make-test-root("etc/localtime", "");
+  let path = concatenate(root, "etc/localtime");
+  with-open-file (stream = path, direction: #"output", element-type: <byte>,
+                  if-exists: #"truncate")
+    with-open-file (source = "/usr/share/zoneinfo/Europe/Paris", element-type: <byte>)
+      write(stream, read-to-end(source));
+    end;
+  end;
+  let zone = find-zone-from-etc-localtime(root);
+  assert-equal("localtime", zone & zone.zone-name);
+  assert-equal(2 * 60 * 60,
+               zone & zone-offset-seconds(zone, time: compose-time(2021, $july, 1,
+                                                                   0, 0, 0, 0)));
+  // Not a TZif file, and no file at all.
+  let root = make-test-root("etc/localtime", "junk");
+  assert-false(find-zone-from-etc-localtime(root));
+  assert-false(find-zone-from-etc-localtime("/no/such/directory/"));
+end test;
