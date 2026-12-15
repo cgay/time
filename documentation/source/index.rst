@@ -311,43 +311,143 @@ years, whose lengths vary.
 
    7 days.
 
-.. constant:: $january
+Days of the week and months
+---------------------------
 
-.. constant:: $february
+There are exactly seven days and twelve months, each represented by a constant.
+Use those constants, or the functions that look them up, rather than calling
+``make``. Printing a day or month writes its long English name.
 
-.. constant:: $march
+.. class:: <day>
 
-.. constant:: $april
+   :superclasses: :drm:`<object>`
 
-.. constant:: $may
+   :keyword required number: An instance of :drm:`<integer>`.
+   :keyword required long-name: An instance of :drm:`<string>`.
+   :keyword required short-name: An instance of :drm:`<string>`.
 
-.. constant:: $june
-
-.. constant:: $july
-
-.. constant:: $august
-
-.. constant:: $september
-
-.. constant:: $october
-
-.. constant:: $november
-
-.. constant:: $december
+   A day of the week.
 
 .. constant:: $monday
-
 .. constant:: $tuesday
-
 .. constant:: $wednesday
-
 .. constant:: $thursday
-
 .. constant:: $friday
-
 .. constant:: $saturday
-
 .. constant:: $sunday
+
+   The instances of :class:`<day>`.
+
+.. generic-function:: day-number
+
+   :signature: day-number (day) => (number)
+
+   :parameter day: An instance of :class:`<day>`.
+   :value number: An instance of :drm:`<integer>`.
+
+   The ISO 8601 number of the day, from 1 for Monday to 7 for Sunday.
+
+.. generic-function:: day-long-name
+
+   :signature: day-long-name (day) => (name)
+
+   :parameter day: An instance of :class:`<day>`.
+   :value name: An instance of :drm:`<string>`.
+
+   The English name of the day, such as "Monday".
+
+.. generic-function:: day-short-name
+
+   :signature: day-short-name (day) => (name)
+
+   :parameter day: An instance of :class:`<day>`.
+   :value name: An instance of :drm:`<string>`.
+
+   The three letter English abbreviation, such as "Mon".
+
+.. generic-function:: parse-day
+
+   :signature: parse-day (name) => (day)
+
+   :parameter name: An instance of :drm:`<string>`.
+   :value day: An instance of :class:`<day>`.
+
+   The day whose long or short name is *name*, ignoring case. Signals
+   :class:`<time-error>` if there is none.
+
+   .. code-block:: dylan
+
+      parse-day("fri")    // => $friday
+      parse-day("FRIDAY") // => $friday
+
+.. class:: <month>
+
+   :superclasses: :drm:`<object>`
+
+   :keyword required number: An instance of :drm:`<integer>`.
+   :keyword required long-name: An instance of :drm:`<string>`.
+   :keyword required short-name: An instance of :drm:`<string>`.
+   :keyword required days: An instance of :drm:`<integer>`.
+
+   A month of the Gregorian calendar.
+
+   ``as(<month>, n)`` returns the month numbered *n*, from 1 to 12.
+   ``as(<month>, name)`` returns the month with the given name: a three letter
+   string is looked up as a short name ("Jan") and anything else as a long name
+   ("January"). Unlike :func:`parse-day`, **case matters**. Both signal
+   :class:`<time-error>` if there is no such month.
+
+.. constant:: $january
+.. constant:: $february
+.. constant:: $march
+.. constant:: $april
+.. constant:: $may
+.. constant:: $june
+.. constant:: $july
+.. constant:: $august
+.. constant:: $september
+.. constant:: $october
+.. constant:: $november
+.. constant:: $december
+
+   The instances of :class:`<month>`.
+
+.. generic-function:: month-number
+
+   :signature: month-number (month) => (number)
+
+   :parameter month: An instance of :class:`<month>`.
+   :value number: An instance of :drm:`<integer>`.
+
+   The number of the month, from 1 for January to 12 for December.
+
+.. generic-function:: month-long-name
+
+   :signature: month-long-name (month) => (name)
+
+   :parameter month: An instance of :class:`<month>`.
+   :value name: An instance of :drm:`<string>`.
+
+   The English name of the month, such as "January".
+
+.. generic-function:: month-short-name
+
+   :signature: month-short-name (month) => (name)
+
+   :parameter month: An instance of :class:`<month>`.
+   :value name: An instance of :drm:`<string>`.
+
+   The three letter English abbreviation, such as "Jan".
+
+.. generic-function:: month-days
+
+   :signature: month-days (month) => (days)
+
+   :parameter month: An instance of :class:`<month>`.
+   :value days: An instance of :drm:`<integer>`.
+
+   The number of days in the month in a year that isn't a leap year, so 28 for
+   February in every year.
 
 .. constant:: $rfc3339
 
@@ -359,23 +459,6 @@ years, whose lengths vary.
 
    An instance of :class:`<zone>` representing Coordinated Universal Time
    (UTC).
-
-.. class:: <day>
-
-   :superclasses: :drm:`<object>`
-
-   :keyword required number: An instance of :drm:`<integer>`.
-   :keyword required long-name: An instance of :drm:`<string>`.
-   :keyword required short-name: An instance of :drm:`<string>`.
-
-.. class:: <month>
-
-   :superclasses: :drm:`<object>`
-
-   :keyword required days: An instance of :drm:`<integer>`.
-   :keyword required long-name: An instance of :drm:`<string>`.
-   :keyword required number: An instance of :drm:`<integer>`.
-   :keyword required short-name: An instance of :drm:`<string>`.
 
 .. class:: <time-format>
 
@@ -397,29 +480,6 @@ years, whose lengths vary.
    :superclasses: :drm:`<object>`
 
    :keyword required name: An instance of :drm:`<string>`.
-
-.. generic-function:: day-long-name
-
-   :signature: day-long-name (object) => (value)
-
-   :parameter object: An instance of ``{<day> in time}``.
-   :value value: An instance of :drm:`<string>`.
-
-.. generic-function:: day-number
-
-   :signature: day-number (object) => (value)
-
-   :parameter object: An instance of :class:`<day>`.
-   :value value: An instance of :drm:`<integer>`.
-
-   The ISO 8601 number of the day, from 1 for Monday to 7 for Sunday.
-
-.. generic-function:: day-short-name
-
-   :signature: day-short-name (object) => (value)
-
-   :parameter object: An instance of ``{<day> in time}``.
-   :value value: An instance of :drm:`<string>`.
 
 .. function:: find-zone
 
@@ -463,41 +523,6 @@ years, whose lengths vary.
    :signature: local-time-zone () => (zone)
 
    :value zone: An instance of :class:`<zone>`.
-
-.. generic-function:: month-days
-
-   :signature: month-days (object) => (value)
-
-   :parameter object: An instance of ``{<month> in time}``.
-   :value value: An instance of :drm:`<integer>`.
-
-.. generic-function:: month-long-name
-
-   :signature: month-long-name (object) => (value)
-
-   :parameter object: An instance of ``{<month> in time}``.
-   :value value: An instance of :drm:`<string>`.
-
-.. generic-function:: month-number
-
-   :signature: month-number (object) => (value)
-
-   :parameter object: An instance of ``{<month> in time}``.
-   :value value: An instance of :drm:`<integer>`.
-
-.. generic-function:: month-short-name
-
-   :signature: month-short-name (object) => (value)
-
-   :parameter object: An instance of ``{<month> in time}``.
-   :value value: An instance of :drm:`<string>`.
-
-.. generic-function:: parse-day
-
-   :signature: parse-day (name) => (d)
-
-   :parameter name: An instance of :drm:`<string>`.
-   :value d: An instance of :class:`<day>`.
 
 .. generic-function:: parse-duration
 

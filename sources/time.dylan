@@ -472,10 +472,14 @@ end method;
 
 // day-number returns the ISO 8601 number of the day: Monday = 1 through Sunday = 7.
 define sealed generic day-number (d :: <day>) => (n :: <integer>);
+// The English name of the day ("Monday") and its abbreviation ("Mon").
 define sealed generic day-long-name (d :: <day>) => (name :: <string>);
 define sealed generic day-short-name (d :: <day>) => (name :: <string>);
+// The day with the long or short name `name`, ignoring case. Signals <time-error> if
+// there is none.
 define sealed generic parse-day (name :: <string>) => (day :: <day>);
 
+// A day of the week. The only instances are $monday through $sunday.
 define sealed class <day> (<object>)
   constant slot day-number :: <integer>, required-init-keyword: number:;
   constant slot day-long-name :: <string>, required-init-keyword: long-name:;
@@ -547,6 +551,7 @@ define sealed generic month-short-name (m :: <month>) => (n :: <string>);
 // January = 31, February = 28, etc.
 define sealed generic month-days (m :: <month>) => (n :: <integer>);
 
+// A month of the Gregorian calendar. The only instances are $january through $december.
 define sealed class <month> (<object>)
   constant slot month-number :: <integer>,    required-init-keyword: number:;
   constant slot month-long-name :: <string>,  required-init-keyword: long-name:;
@@ -592,6 +597,7 @@ define constant $months
   = vector($january, $february, $march, $april, $may, $june, $july,
            $august, $september, $october, $november, $december);
 
+// The month numbered `n`, from 1 to 12, or <time-error>.
 define method as (class == <month>, n :: <integer>) => (m :: <month>)
   if (n < 1 | n > 12)
     time-error("invalid month number %d outside the range 1..12", n);
@@ -599,6 +605,9 @@ define method as (class == <month>, n :: <integer>) => (m :: <month>)
   $months[n - 1]
 end;
 
+// The month with the given name: three letters are looked up as a short name ("Jan") and
+// anything else as a long name ("January"). Unlike `parse-day`, case matters. Signals
+// <time-error> if there is no such month.
 define method as (class == <month>, name :: <string>) => (m :: <month>)
   if (size(name) == 3)
     element($short-name-to-month, name, default: #f)
