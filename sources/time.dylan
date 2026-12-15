@@ -168,9 +168,16 @@ end;
 
 // Returns the difference between time `t1` and time `t2` as a <duration>,
 // which may be negative.
+// Signals <time-error> if the difference is too large for a <duration>.
 define method \- (t1 :: <time>, t2 :: <time>) => (d :: <duration>)
-  // TODO
-  $nanosecond
+  // Times may be far enough apart that the difference doesn't fit in an <integer>.
+  let micros = ga/-(t1.%microseconds, t2.%microseconds);
+  if (micros < truncate/($minimum-integer, 1000)
+        | micros > truncate/($maximum-integer, 1000))
+    time-error("the difference between %s and %s is too large for a <duration>",
+               t1, t2);
+  end;
+  make(<duration>, nanoseconds: micros * 1000)
 end method;
 
 define method \- (d1 :: <duration>, d2 :: <duration>) => (d :: <duration>)

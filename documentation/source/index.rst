@@ -142,6 +142,11 @@ Each of the following constants is bound to the corresponding instance of
    When a :class:`<duration>` is added to or subtracted from a time the duration
    is truncated toward zero to whole microseconds.
 
+   Subtracting one time from another, ``t1 - t2``, returns the
+   :class:`<duration>` from *t2* to *t1*, which is negative if *t1* is the
+   earlier one. Signals :class:`<time-error>` if the two are too far apart to be
+   represented by a :class:`<duration>`, which is a bit over 73 years.
+
 .. class:: <zone>
    :abstract:
 

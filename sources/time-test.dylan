@@ -108,6 +108,39 @@ define test test-time+duration ()
   assert-no-errors($minimum-time + $microsecond);
 end test;
 
+define test test-time-minus-time ()
+  let t = compose-time(2030, $july, 4, 16, 0, 0, 0);
+  let later = compose-time(2030, $july, 5, 17, 0, 0, 1);
+  let want = $day + $hour + $microsecond;
+  assert-equal(want, later - t);
+  assert-equal(- duration-nanoseconds(want), duration-nanoseconds(t - later));
+  assert-equal(later, t + (later - t));
+  assert-equal(t, later + (t - later));
+  assert-equal(make(<duration>, nanoseconds: 0), t - t);
+  // Across the epoch.
+  assert-equal($second + $second, ($epoch + $second) - ($epoch - $second));
+
+  // The largest differences that fit in a <duration>, a bit over 73 years.
+  let max-micros = 2_305_843_009_213_693;
+  let far = make(<time>, microseconds: max-micros);
+  assert-equal(max-micros * 1000, duration-nanoseconds(far - $epoch));
+  assert-equal(max-micros * -1000, duration-nanoseconds($epoch - far));
+  assert-signals(<time-error>, (far + $microsecond) - $epoch);
+  assert-signals(<time-error>, $epoch - (far + $microsecond));
+  // These differences don't even fit in an <integer>.
+  assert-signals(<time-error>, $maximum-time - $minimum-time);
+  assert-signals(<time-error>, $minimum-time - $maximum-time);
+  // The error message can be displayed.
+  let message = block ()
+                  $maximum-time - $minimum-time;
+                  ""
+                exception (e :: <time-error>)
+                  condition-to-string(e)
+                end;
+  assert-true(regex-search(compile-regex("too large for a <duration>"), message),
+              message);
+end test;
+
 define test test-time-= ()
   // Two times with the same UTC seconds and nanoseconds should be equal.
   let t1 = time-now();

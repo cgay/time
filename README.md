@@ -80,6 +80,7 @@ The library API can be logically separated into several parts:
 
   * _time_ `+` _duration_ **or** _duration_ `+` _time_
   * _time_ `-` _duration_
+  * _time_ `-` _time_ (a _duration_, which is limited to about 73 years)
   * _duration_ `+` _duration_
   * _duration_ `-` _duration_
   * _duration_ `*` _real number_ **or** _real number_ `*` _duration_
