@@ -20,8 +20,8 @@ Current Status
 * It can get the current time, to nanosecond precision.
 * It can format times and durations.
 * Fixed-offset timezones work.
-* Support for "aware" timezones is underway. Support for TZif format is about
-  half done.
+* Support for "aware" timezones is underway. TZif (RFC 9636) files are read in full,
+  including the footer rules, but formatting with aware zones is unfinished.
 * The API should be considered provisional.
 
 You have been warned. Enjoy!
@@ -269,6 +269,13 @@ Each of the following constants is bound to the corresponding instance of
    :parameter #key format: An instance of :class:`<time-format>`.
    :parameter #key zone: An instance of :class:`<zone>`.
    :value time: An instance of :class:`<time>`.
+
+   All of *input* must match *format*, which defaults to :const:`$rfc3339`. The
+   ``{zone}`` component accepts a numeric offset, the name of a zone, or one of the
+   abbreviations UT, UTC, GMT, Z, EST, EDT, CST, CDT, MST, MDT, PST, and PDT. Other
+   abbreviations are rejected because they are ambiguous. *zone* is only used when
+   *input* doesn't specify a zone or offset. Signals :class:`<time-error>` if *input*
+   can't be parsed.
 
 .. generic-function:: time-components
 

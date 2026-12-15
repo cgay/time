@@ -107,19 +107,45 @@ end function;
 
 // --- Loading zones ---
 
+// Directories that may contain TZif files, in order of preference. The first one that
+// exists is used.
+define function zoneinfo-candidate-directories
+    () => (directories :: <sequence>)
+  select (os/$os-name)
+    #"linux" =>
+      #["/usr/share/zoneinfo", "/usr/lib/zoneinfo", "/usr/share/lib/zoneinfo",
+        "/etc/zoneinfo"];
+    #"darwin" =>
+      #["/usr/share/zoneinfo.default", "/var/db/timezone/zoneinfo", "/usr/share/zoneinfo"];
+    otherwise =>
+      time-error("The time library does not yet support the %= operating system.",
+                 os/$os-name);
+  end
+end function;
+
+// Find the directory from which to load TZif files. The TZDIR environment variable
+// takes precedence, as in glibc, followed by the standard system locations.
+define function find-zoneinfo-directory
+    () => (directory :: <directory-locator>)
+  let tzdir = os/environment-variable("TZDIR");
+  let candidates = iff(tzdir & ~empty?(tzdir),
+                       concatenate(vector(tzdir), zoneinfo-candidate-directories()),
+                       zoneinfo-candidate-directories());
+  let found = find-element(candidates, file-exists?)
+                | time-error("Unable to find a zoneinfo directory. Set the TZDIR environment"
+                             " variable or install the tzdata package. Looked in: %s",
+                           join(candidates, ", "));
+  as(<directory-locator>, found)
+end function;
+
 // This is the per-platform entry point to load zone data from the file system.
+//
+// The "posix" and "right" subdirectories of the zoneinfo directory duplicate the main
+// tree (the latter with leap seconds), so they are skipped. Files that aren't in TZif
+// format (tzdata.zi, zone.tab, leapseconds, etc.) are skipped by load-tzif-zones.
+// To use the leap-second zones, set TZDIR to the "right" directory.
 define function load-all-zones
     () => (zones :: <string-table>)
-  // TODO: This should use the TZDIR environment variable once leap seconds are
-  // supported.  Usually that should point to /usr/share/zoneinfo/posix (based on UTC
-  // without leap seconds) or /usr/share/zoneinfo/right (based on International Atomic
-  // Time (TAI) and accounting for leap seconds).
-  let path = select (os/$os-name)
-               #"linux" => "/usr/share/zoneinfo/posix";
-               #"darwin" => "/usr/share/zoneinfo.default";
-               otherwise =>
-                 time-error("The time library does not yet support the %= operating system.",
-                            os/$os-name)
-             end;
-  load-tzif-zones(as(<directory-locator>, path))
+  load-tzif-zones(find-zoneinfo-directory(),
+                  skip-directories: #["posix", "right"])
 end function;

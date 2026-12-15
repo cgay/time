@@ -13,6 +13,9 @@ end;
 
 define module time-test-suite
   use common-dylan;
+  use date,
+    import: { current-date, date-year, date-month, date-day, date-hours,
+              date-minutes, date-seconds, date-time-zone-offset };
   use file-system;
   use format;
   use generic-arithmetic,

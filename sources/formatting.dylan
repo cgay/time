@@ -93,21 +93,21 @@ define table $time-format-map :: <string-table>
       "PM"     => pair(#"hour", format-uppercase-am-pm),
       "MM"     => pair(#"minute", curry(format-ndigit-int, 2)),
       "SS"     => pair(#"second", curry(format-ndigit-int, 2)),
-      "millis" => pair(#"nanosecond", curry(format-ndigit-int-mod, 3, 1000)),
-      "micros" => pair(#"nanosecond", curry(format-ndigit-int-mod, 6, 1_000_000)),
-      "nanos"  => pair(#"nanosecond", curry(format-ndigit-int-mod, 9, 1_000_000_000)),
+      "millis" => pair(#"nanosecond", curry(format-fraction, 3)),
+      "micros" => pair(#"nanosecond", curry(format-fraction, 6)),
+      "nanos"  => pair(#"nanosecond", curry(format-fraction, 9)),
       // f = fractional seconds with minimum digits. fN outputs exactly N digits.
       "f"      => pair(#"nanosecond", format-nanos-with-minimum-digits),
       // Not sure if some of these will be used, but might as well be complete.
-      "f1"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 1, 10)),
-      "f2"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 2, 100)),
-      "f3"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 3, 1000)),
-      "f4"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 4, 10_000)),
-      "f5"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 5, 100_000)),
-      "f6"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 6, 1_000_000)),
-      "f7"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 7, 10_000_000)),
-      "f8"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 8, 100_000_000)),
-      "f9"     => pair(#"nanosecond", curry(format-ndigit-int-mod, 9, 1_000_000_000)),
+      "f1"     => pair(#"nanosecond", curry(format-fraction, 1)),
+      "f2"     => pair(#"nanosecond", curry(format-fraction, 2)),
+      "f3"     => pair(#"nanosecond", curry(format-fraction, 3)),
+      "f4"     => pair(#"nanosecond", curry(format-fraction, 4)),
+      "f5"     => pair(#"nanosecond", curry(format-fraction, 5)),
+      "f6"     => pair(#"nanosecond", curry(format-fraction, 6)),
+      "f7"     => pair(#"nanosecond", curry(format-fraction, 7)),
+      "f8"     => pair(#"nanosecond", curry(format-fraction, 8)),
+      "f9"     => pair(#"nanosecond", curry(format-fraction, 9)),
 
       "zone"     => pair(#"zone", format-zone-name),       // UTC, PST, etc
 
@@ -123,7 +123,7 @@ define table $time-format-map :: <string-table>
 
 define function format-nanos-with-minimum-digits
     (stream :: <stream>, nanos :: <integer>) => ()
-  if (nanos = 0)
+  if (nanos == 0)
     // Since the '.' must be a literal string in the formatter, provided by the
     // user, we need to output something even if nanos are 0.
     write-element(stream, '0');
@@ -131,13 +131,20 @@ define function format-nanos-with-minimum-digits
     // We could do fewer divisions than this. Binary search, essentially.
     iterate loop(n = nanos, i = 9)
       let (q, r) = floor/(n, 10);
-      if (r = 0)
+      if (r == 0)
         loop(q, i - 1)
       else
         write(stream, integer-to-string(n, size: i));
       end;
     end iterate;
   end;
+end function;
+
+// Writes the first `digits` digits of the fraction of a second, truncating the rest.
+define function format-fraction
+    (digits :: <integer>, stream :: <stream>, nanos :: <integer>) => ()
+  let n = floor/(nanos, 10 ^ (9 - digits));
+  write(stream, integer-to-string(n, size: digits, fill: '0'));
 end function;
 
 define /* inline */ function format-ndigit-int-mod
@@ -183,7 +190,7 @@ define method format-zone-offset
      #key colon? :: <boolean>, utc-name :: <string>?)
  => ()
   let offset = zone-offset-seconds(zone);
-  if (offset = 0 & utc-name)
+  if (offset == 0 & utc-name)
     write(stream, utc-name);
   else
     write-element(stream, if (offset < 0) '-' else '+' end);
@@ -194,7 +201,7 @@ define method format-zone-offset
       write-element(stream, ':')
     end;
     format-ndigit-int(2, stream, minute);
-    if (second ~= 0)
+    if (second ~== 0)
       if (colon?)
         write-element(stream, ':');
       end;
@@ -292,11 +299,201 @@ end method;
 
 // --- Time parsing ---
 
+// The zone abbreviations defined by RFC 5322 (plus "UTC" and "Z"), as offsets in hours
+// east of UTC. Abbreviations aren't unique in general (e.g., "IST"), so no others are
+// recognized.
+define table $zone-abbreviation-hours :: <string-table>
+  = { "Z" => 0, "UT" => 0, "UTC" => 0, "GMT" => 0,
+      "EST" => -5, "EDT" => -4,
+      "CST" => -6, "CDT" => -5,
+      "MST" => -7, "MDT" => -6,
+      "PST" => -8, "PDT" => -7 };
+
+// Parse `input` as described by `format`, which must match all of `input`. Components
+// that aren't in the format default to the start of 1970.
+//
+// "{zone}" accepts one of the abbreviations in $zone-abbreviation-hours, a numeric
+// offset, or the name of a zone known to `find-zone`. The `zone` argument is only used
+// if `input` doesn't specify a zone or offset.
 define method parse-time
     (input :: <string>, #key format :: <time-format> = $rfc3339, zone :: <zone> = $utc)
  => (time :: <time>)
-  // TODO
-  time-now()
+  let len :: <integer> = input.size;
+  let pos :: <integer> = 0;
+  let year :: <integer> = 1970;
+  let month :: <integer> = 1;
+  let day :: <integer> = 1;
+  let hour :: <integer> = 0;
+  let minute :: <integer> = 0;
+  let second :: <integer> = 0;
+  let nanos :: <integer> = 0;
+  let twelve-hour? = #f;
+  let pm? = #f;
+  let offset :: false-or(<integer>) = #f; // seconds east of UTC
+  let input-zone :: <zone>? = #f;
+  local
+    method fail (what :: <string>)
+      time-error("invalid time %=: expected %s at position %d", input, what, pos);
+    end,
+    // Consume `string` if the input continues with it.
+    method accept (string :: <string>, #key ignore-case?) => (found? :: <boolean>)
+      let _end = pos + string.size;
+      if (_end <= len
+            & iff(ignore-case?, string-equal-ic?, string-equal?)
+                (input, string, start1: pos, end1: _end))
+        pos := _end;
+        #t
+      end
+    end,
+    method parse-digits
+        (min :: <integer>, max :: <integer>) => (n :: <integer>, count :: <integer>)
+      let n :: <integer> = 0;
+      let count :: <integer> = 0;
+      while (count < max & pos < len & decimal-digit?(input[pos]))
+        n := n * 10 + (as(<integer>, input[pos]) - as(<integer>, '0'));
+        pos := pos + 1;
+        count := count + 1;
+      end;
+      if (count < min)
+        fail("a digit");
+      end;
+      values(n, count)
+    end,
+    method parse-fixed (digits :: <integer>) => (n :: <integer>)
+      let (n) = parse-digits(digits, digits);
+      n
+    end,
+    method parse-fraction (min :: <integer>, max :: <integer>) => ()
+      let (n, count) = parse-digits(min, max);
+      nanos := n * (10 ^ (9 - count));
+    end,
+    method parse-name (table :: <table>, what :: <string>)
+      block (return)
+        for (value keyed-by name in table)
+          if (accept(name))
+            return(value);
+          end;
+        end;
+        fail(what);
+      end
+    end,
+    method parse-offset () => (seconds :: <integer>)
+      if (accept("Z"))
+        0
+      else
+        let sign = case
+                     accept("+") => 1;
+                     accept("-") => -1;
+                     otherwise => fail("a UTC offset");
+                   end;
+        let hours = parse-fixed(2);
+        accept(":");
+        let minutes = parse-fixed(2);
+        let seconds = 0;
+        if (accept(":") | (pos < len & decimal-digit?(input[pos])))
+          seconds := parse-fixed(2);
+        end;
+        let total = sign * (hours * 3600 + minutes * 60 + seconds);
+        check-offset(total);
+        total
+      end
+    end,
+    method parse-zone () => ()
+      if (pos < len & (input[pos] == '+' | input[pos] == '-'))
+        offset := parse-offset();
+      else
+        let start = pos;
+        while (pos < len
+                 & (alphanumeric?(input[pos]) | member?(input[pos], "/_+-")))
+          pos := pos + 1;
+        end;
+        let name = copy-sequence(input, start: start, end: pos);
+        let hours = element($zone-abbreviation-hours, name, default: #f);
+        if (hours)
+          offset := hours * 3600;
+        else
+          input-zone := find-zone(name)
+                          | begin
+                              pos := start;
+                              fail("a time zone")
+                            end;
+        end;
+      end
+    end;
+  for (item in format.time-format-parsed)
+    select (item by instance?)
+      <string> =>
+        accept(item) | fail(format-to-string("%=", item));
+      <pair> =>
+        select (find-key($time-format-map, curry(\==, item)) by \=)
+          "yyyy" => year := parse-fixed(4);
+          "yy" =>
+            // As POSIX strptime does: 69..99 are 19xx and 00..68 are 20xx.
+            let n = parse-fixed(2);
+            year := n + if (n < 69) 2000 else 1900 end;
+          "mm" => month := parse-fixed(2);
+          "mon" =>
+            month := month-number(parse-name($short-name-to-month, "a month"));
+          "month" =>
+            month := month-number(parse-name($name-to-month, "a month"));
+          "dd" => day := parse-fixed(2);
+          "HH" => hour := parse-fixed(2);
+          "hh" =>
+            hour := parse-fixed(2);
+            twelve-hour? := #t;
+          "am", "pm", "AM", "PM" =>
+            pm? := case
+                     accept("pm", ignore-case?: #t) => #t;
+                     accept("am", ignore-case?: #t) => #f;
+                     otherwise => fail("am or pm");
+                   end;
+          "MM" => minute := parse-fixed(2);
+          "SS" => second := parse-fixed(2);
+          "millis", "f3" => parse-fraction(3, 3);
+          "micros", "f6" => parse-fraction(6, 6);
+          "nanos", "f9" => parse-fraction(9, 9);
+          "f" => parse-fraction(1, 9);
+          "f1" => parse-fraction(1, 1);
+          "f2" => parse-fraction(2, 2);
+          "f4" => parse-fraction(4, 4);
+          "f5" => parse-fraction(5, 5);
+          "f7" => parse-fraction(7, 7);
+          "f8" => parse-fraction(8, 8);
+          "zone" => parse-zone();
+          "offset", "offset:", "offset:Z" => offset := parse-offset();
+          // The day of the week is implied by the date, so it is skipped.
+          "day" => parse-name($short-name-to-day, "a day of the week");
+          "weekday" => parse-name($name-to-day, "a day of the week");
+        end select;
+    end select;
+  end for;
+  if (pos < len)
+    fail("the end of the input");
+  end;
+  if (twelve-hour?)
+    hour := modulo(hour, 12) + if (pm?) 12 else 0 end;
+  end;
+  // A second of 60 is a leap second; it rolls over into the next minute.
+  if (month < 1 | month > 12 | day < 1 | day > tz-days-in-month(year, month)
+        | hour > 23 | minute > 59 | second > 60)
+    time-error("invalid time %=: a component is out of range", input);
+  end;
+  let days = days-from-civil(year, month, day);
+  let day-nanos = (hour * $nanos/hour + minute * $nanos/minute
+                     + second * $nanos/second + nanos);
+  local method to-utc (offset-seconds :: <integer>) => (t :: <time>)
+          let (days, nanos)
+            = adjust-for-zone-offset(days, day-nanos, offset-seconds * $nanos/second);
+          make(<time>, days: days, nanoseconds: nanos)
+        end;
+  if (offset)
+    to-utc(offset)
+  else
+    // The offset of an aware zone depends on the time, so guess it and then correct.
+    let zone = input-zone | zone;
+    let guess = to-utc(zone-offset-seconds(zone, time: to-utc(0)));
+    to-utc(zone-offset-seconds(zone, time: guess))
+  end
 end method;
 
 
@@ -327,7 +524,7 @@ define method format-duration
  => ()
   let nanos :: <integer> = duration.duration-nanoseconds;
   block (return)
-    if (nanos = 0)
+    if (nanos == 0)
       // Choice of seconds as the unit is kind of arbitrary.
       write(stream, if (long?) "0 seconds" else "0s" end);
       return();
@@ -344,7 +541,7 @@ define method format-duration
             print(n, stream);
             if (long?) write-element(stream, ' ') end;
             write(stream, unit);
-            if (long? & n ~= 1) write-element(stream, 's'); end;
+            if (long? & n ~== 1) write-element(stream, 's'); end;
             did-any-output? := #t;
           end method,
           method do-units (items :: <sequence>)
@@ -372,7 +569,7 @@ define method format-duration
       iterate loop(n = nanos, i = 9)
         if (n > 0)
           let (q, r) = floor/(n, 10);
-          if (r = 0)
+          if (r == 0)
             loop(q, i - 1)
           else
             write-element(stream, '.');
@@ -494,7 +691,7 @@ define method parse-duration
                     // whitespace, to prevent e.g. "m" matching "mom".
                     & begin
                         let j = i + name.size;
-                        j = _end
+                        j == _end
                           | decimal-digit?(s[j])
                           | whitespace?(s[j])
                       end)
