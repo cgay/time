@@ -231,4 +231,19 @@ define test test-negative-durations ()
   assert-signals(<time-error>, parse-duration("-h"));
 end test;
 
+define test test-parse-duration-unit-boundaries ()
+  // Parsing stops before something that isn't a unit, and returns where it stopped.
+  let (duration, position) = parse-duration("1h 2MIN3s, then more");
+  assert-equal(7, position);
+  assert-equal(duration-nanoseconds($hour) + 2 * duration-nanoseconds($minute),
+               duration-nanoseconds(duration));
+  let (duration, position) = parse-duration("1h 2mom");
+  assert-equal(2, position);
+  let (duration, position) = parse-duration("x 5ms", start: 1, end: 5);
+  assert-equal(5 * duration-nanoseconds($millisecond), duration-nanoseconds(duration));
+  assert-equal(5, position);
+  assert-signals(<time-error>, parse-duration("5 fortnights"));
+  assert-signals(<time-error>, parse-duration("5"));
+end test;
+
 run-test-application();
