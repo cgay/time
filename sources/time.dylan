@@ -110,6 +110,9 @@ define constant $week :: <duration>   = make(<duration>, nanoseconds: 1_000_000_
 // Since zone is used purely for display purposes, it is ignored during
 // arithmetic and comparison operations.
 //
+// There are deliberately no operations that add, subtract, or compare a <duration> and a
+// plain number, since the number would have no unit. Use e.g. `d - 5 * $second`.
+//
 // A <duration> has nanosecond precision but a <time> only has microsecond precision, so
 // when the two are combined the duration is truncated toward zero to whole microseconds.
 // This keeps (t + d) - d equal to t.
@@ -120,7 +123,6 @@ define sealed domain \+ (<duration>, <time>);
 define sealed domain \- (<time>, <time>);
 define sealed domain \- (<time>, <duration>);
 define sealed domain \- (<duration>, <duration>);
-// TODO: <duration> - <integer> => ???
 define sealed domain \* (<duration>, <real>);
 define sealed domain \* (<real>, <duration>);
 define sealed domain \/ (<duration>, <real>);
@@ -128,7 +130,6 @@ define sealed domain \/ (<duration>, <real>);
 define sealed domain \= (<time>, <time>);
 define sealed domain \= (<duration>, <duration>);
 define sealed domain \< (<time>, <time>);
-// TODO: <duration> < <integer> maybe?
 
 // =
 

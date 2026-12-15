@@ -105,6 +105,9 @@ Each of the following constants is bound to the corresponding instance of
 
    :keyword nanoseconds: An instance of :drm:`<integer>`.
 
+   Durations can't be added to, subtracted from, or compared with plain numbers,
+   which have no unit. Write, for example, ``d - 5 * $second``.
+
 .. class:: <month>
 
    :superclasses: :drm:`<object>`
