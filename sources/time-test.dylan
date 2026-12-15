@@ -318,9 +318,7 @@ define test test-format-fractional-seconds ()
   for (item in #[#["{millis}", "123"], #["{micros}", "123456"],
                  #["{nanos}", "123456000"], #["{f1}", "1"], #["{f2}", "12"],
                  #["{f3}", "123"], #["{f4}", "1234"], #["{f5}", "12345"],
-                 // Digits after the sixth are zeros.
-                 #["{f6}", "123456"], #["{f7}", "1234560"], #["{f8}", "12345600"],
-                 #["{f9}", "123456000"], #["{f}", "123456"]])
+                 #["{f6}", "123456"], #["{f}", "123456"]])
     let (fmt, want) = apply(values, item);
     assert-equal(want, with-output-to-string (s)
                          format-time(s, fmt, t)
@@ -341,6 +339,20 @@ define test test-format-fractional-seconds ()
   // parse-time truncates to microseconds.
   assert-equal(parse-time("2030-07-04T16:00:00.123456Z"),
                parse-time("2030-07-04T16:00:00.123456789Z"));
+  // There are no {f7}, {f8}, or {f9}; {nanos} is the only component with more than six
+  // digits, and it can be read back.
+  for (name in #["{f7}", "{f8}", "{f9}"])
+    assert-signals(<time-error>, make(<time-format>, string: name), name);
+    assert-signals(<time-error>,
+                   with-output-to-string (s)
+                     format-time(s, name, $epoch)
+                   end,
+                   name);
+  end;
+  let nanos = make(<time-format>,
+                   string: "{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{nanos}{offset:Z}");
+  assert-equal(parse-time("2030-07-04T16:00:00.123456Z"),
+               parse-time("2030-07-04T16:00:00.123456789Z", format: nanos));
 end test;
 
 // compose-time counts days correctly: every date in these years is one day after the one

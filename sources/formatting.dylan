@@ -116,7 +116,7 @@ define table $time-format-map :: <string-table>
       "millis" => pair(#"microsecond", curry(format-fraction, 3)),
       "micros" => pair(#"microsecond", curry(format-fraction, 6)),
       "nanos"  => pair(#"microsecond", curry(format-fraction, 9)),
-      // f = fractional seconds with minimum digits. fN outputs exactly N digits.
+      // f = fractional seconds with minimum digits. f1 to f6 output exactly that many digits.
       "f"      => pair(#"microsecond", format-micros-with-minimum-digits),
       // Not sure if some of these will be used, but might as well be complete.
       "f1"     => pair(#"microsecond", curry(format-fraction, 1)),
@@ -125,9 +125,6 @@ define table $time-format-map :: <string-table>
       "f4"     => pair(#"microsecond", curry(format-fraction, 4)),
       "f5"     => pair(#"microsecond", curry(format-fraction, 5)),
       "f6"     => pair(#"microsecond", curry(format-fraction, 6)),
-      "f7"     => pair(#"microsecond", curry(format-fraction, 7)),
-      "f8"     => pair(#"microsecond", curry(format-fraction, 8)),
-      "f9"     => pair(#"microsecond", curry(format-fraction, 9)),
 
       "zone"     => pair(#"zone", format-zone-name),       // UTC, PST, etc
 
@@ -502,14 +499,12 @@ define method parse-time
           "SS" => second := parse-fixed(2);
           "millis", "f3" => parse-fraction(3, 3);
           "micros", "f6" => parse-fraction(6, 6);
-          "nanos", "f9" => parse-fraction(9, 9);
+          "nanos" => parse-fraction(9, 9);
           "f" => parse-fraction(1, 9);
           "f1" => parse-fraction(1, 1);
           "f2" => parse-fraction(2, 2);
           "f4" => parse-fraction(4, 4);
           "f5" => parse-fraction(5, 5);
-          "f7" => parse-fraction(7, 7);
-          "f8" => parse-fraction(8, 8);
           "zone" => parse-zone();
           "offset", "offset:", "offset:Z" => offset := parse-offset();
           // The day of the week is implied by the date, so it is skipped.

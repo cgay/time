@@ -682,7 +682,7 @@ Formatting and parsing
    ``{nanos}``                     Nanoseconds, 9 digits
    ``{f}``                         Fraction of a second, as few digits as
                                    possible but at least one
-   ``{f1}`` to ``{f9}``            Fraction of a second, exactly that many
+   ``{f1}`` to ``{f6}``            Fraction of a second, exactly that many
                                    digits
    ``{zone}``                      For a naive zone, its offset as ``+hhmm``;
                                    for an aware zone, its name
