@@ -226,7 +226,9 @@ define test test-make-fixed-zone ()
   assert-equal("+05:30", zone-abbreviation(india));
   assert-equal("+05:30", zone-offset-string(india));
   assert-equal(19800, zone-offset-seconds(india));
-  assert-false(zone-daylight-savings?(india));
+  assert-false(daylight-savings?(time-now(), india));
+  // The time is required. Call through `apply` so the compiler doesn't warn.
+  assert-signals(<error>, apply(daylight-savings?, list(india)));
   let named = make(<fixed-zone>, offset-seconds: -5 * 60 * 60,
                    name: "Peru", abbreviation: "PET");
   assert-equal("Peru", zone-name(named));

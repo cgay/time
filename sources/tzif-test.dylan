@@ -264,7 +264,7 @@ define function check-zone-at
                format-to-string("%s: offset", where));
   assert-equal(abbrev, zone-abbreviation(zone, time: at),
                format-to-string("%s: abbreviation", where));
-  assert-equal(dst?, zone-daylight-savings?(zone, time: at),
+  assert-equal(dst?, daylight-savings?(at, zone),
                format-to-string("%s: dst?", where));
 end function;
 

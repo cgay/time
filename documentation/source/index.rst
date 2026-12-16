@@ -814,7 +814,9 @@ change over time, read from the system's time zone database (TZif files, RFC
 
 Offsets are in seconds **east** of UTC, so they are negative in the Americas.
 The functions below that take a ``time:`` argument answer for that instant; for
-an aware zone it defaults to the current time, and a fixed zone ignores it. For
+an aware zone it defaults to the current time, and a fixed zone ignores it.
+:func:`daylight-savings?` is different: it takes the time as its first argument,
+which is required. For
 times before the first transition in an aware zone's data the oldest information
 is used, and for times after the last one the rule in the TZif file, if it has
 one.
@@ -966,15 +968,23 @@ The ``posix`` and ``right`` subdirectories are skipped.
    as "+0330". A fixed zone with no abbreviation returns its name. Abbreviations
    are not unique, so don't use one to identify a zone.
 
-.. generic-function:: zone-daylight-savings?
+.. generic-function:: daylight-savings?
 
-   :signature: zone-daylight-savings? (zone #key time) => (dst?)
+   :signature: daylight-savings? (time, zone) => (dst?)
 
+   :parameter time: An instance of :class:`<time>`.
    :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :class:`<time>`.
    :value dst?: An instance of :drm:`<boolean>`.
 
-   Whether daylight savings time is in effect. Always false for a fixed zone.
+   Whether daylight savings time is in effect at *time* in *zone*. Always false
+   for a fixed zone. Both arguments are required; to ask about the present pass
+   :func:`time-now`.
+
+   .. code-block:: dylan
+
+      let new-york = find-zone("America/New_York");
+      daylight-savings?(compose-time(2024, $july, 1, 0, 0, 0, 0), new-york)     // => #t
+      daylight-savings?(compose-time(2024, $january, 1, 0, 0, 0, 0), new-york)  // => #f
 
 The next two functions exist mainly for the ``tzifdump`` program.
 

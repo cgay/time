@@ -92,7 +92,7 @@ define module time
     <zone>,
     <fixed-zone>,               // make(<fixed-zone>, offset-seconds: 19800)
     zone-abbreviation,
-    zone-daylight-savings?,
+    daylight-savings?,
     zone-name,
     zone-offset-seconds,
     zone-offset-string,

@@ -30,12 +30,11 @@ define sealed generic zone-offset-string
 define generic zone-abbreviation
     (zone :: <zone>, #key time) => (abbrev :: <string>);
 
-// Returns true if the zone observes Daylight Savings Time at time `time`. For
-// `<fixed-zone>` this is always false. For `<aware-zone>` a time should be
-// provided since the value may differ over time. If not provided, the current
-// time is used.
-define generic zone-daylight-savings?
-    (zone :: <zone>, #key time) => (dst? :: <boolean>);
+// Whether daylight savings time is in effect in `zone` at `time`; for a `<fixed-zone>`
+// this is always false. `time` is required since the value for an `<aware-zone>` differs
+// over time; pass `time-now()` to ask about the present.
+define generic daylight-savings?
+    (time :: <time>, zone :: <zone>) => (dst? :: <boolean>);
 
 
 // RFC 8536 (TZif) min and max tz offset values, in seconds.
@@ -255,14 +254,14 @@ define method zone-abbreviation
   subzone-abbrev(zone-subzone(zone, time))
 end method;
 
-define method zone-daylight-savings?
-    (zone :: <fixed-zone>, #key time :: <time> = time-now())
+define method daylight-savings?
+    (time :: <time>, zone :: <fixed-zone>)
  => (dst? :: <boolean>)
   #f
 end method;
 
-define method zone-daylight-savings?
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
+define method daylight-savings?
+    (time :: <time>, zone :: <aware-zone>)
  => (dst? :: <boolean>)
   subzone-dst?(zone-subzone(zone, time))
 end method;
