@@ -81,18 +81,8 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    Times are immutable. Usually one is made with :func:`time-now`,
    :func:`compose-time`, or :func:`parse-time` rather than with ``make``.
 
-   **Comparison.** ``=``, ``<``, and the operators defined in terms of them
-   (``>``, ``<=``, ``>=``, ``~=``, ``min``, ``max``) compare instants.
-
-   **Arithmetic.** ``t + d``, ``d + t``, and ``t - d`` return the time a
-   :class:`<duration>` *d* after or before *t*. *d* is truncated toward zero to
-   whole microseconds, so ``(t + d) - d = t``. A day is always 24 hours here:
-   adding :const:`$day` to a time doesn't keep the local time of day across a
-   daylight savings transition.
-
-   ``t1 - t2`` returns the :class:`<duration>` from *t2* to *t1*, which is
-   negative if *t1* is the earlier one. Signals :class:`<time-error>` if the two
-   are too far apart for a :class:`<duration>`, which is a bit over 73 years.
+   Times can be compared, subtracted from one another, and have durations added
+   to and subtracted from them; see :ref:`arithmetic`.
 
    Printing a time with ``format("%s", t)`` or ``print`` writes it in UTC in the
    :const:`$rfc3339` format.
@@ -265,22 +255,8 @@ Durations
 
       let timeout = 2 * $minute + 30 * $second;
 
-   **Comparison.** ``=``, ``<``, and ``>``, ``<=``, ``>=``, ``~=``, ``min``,
-   ``max``.
-
-   **Arithmetic.** ``d1 + d2``, ``d1 - d2``, ``d * n``, ``n * d``, and
-   ``d / n``. There is no unary minus; write ``d * -1``. A result outside the
-   range signals an arithmetic overflow error, not :class:`<time-error>`.
-
-   * In ``d * n``, *n* must be an :drm:`<integer>`: multiplying by a float
-     currently signals an error.
-   * ``d / n`` accepts an integer or a float, and rounds down (toward negative
-     infinity) to a whole number of nanoseconds, so ``$second / 3`` is
-     333,333,333ns.
-
-   Durations can't be added to, subtracted from, or compared with plain numbers,
-   which have no unit. Write, for example, ``d - 5 * $second``. For adding a
-   duration to a time see :class:`<time>`.
+   Durations can be compared, added, subtracted, multiplied, and divided; see
+   :ref:`arithmetic`.
 
    Printing a duration writes the short form of :func:`format-duration`.
 
@@ -330,6 +306,258 @@ years, whose lengths vary.
 .. constant:: $week
 
    7 days.
+
+.. _arithmetic:
+
+Arithmetic
+----------
+
+Times and durations work with the usual operators. A :class:`<time>` counts
+whole **microseconds** and a :class:`<duration>` counts **nanoseconds**, so when
+the two are combined the duration is first truncated toward zero to whole
+microseconds: adding or subtracting 1,500ns moves a time by 1\ |us|.
+
+============================== ======================= =========================
+Expression                     Result                  Error when out of range
+============================== ======================= =========================
+``t + d``, ``d + t``           :class:`<time>`         :class:`<time-error>`
+``t - d``                      :class:`<time>`         :class:`<time-error>`
+``t1 - t2``                    :class:`<duration>`     :class:`<time-error>`
+``d1 + d2``, ``d1 - d2``       :class:`<duration>`     arithmetic overflow
+``d * n``, ``n * d``           :class:`<duration>`     arithmetic overflow
+``d / n``                      :class:`<duration>`
+``=``, ``<`` and relatives     :drm:`<boolean>`
+============================== ======================= =========================
+
+.. |us| unicode:: U+00B5 s
+
+No other combinations are defined. In particular two times can't be added, a
+time can't be subtracted from a duration, two durations can't be multiplied or
+divided by each other, and there is no ``negative`` (unary minus): write
+``d * -1``. A duration can't be added to or compared with a plain number, which
+has no unit; write ``d - 5 * $second``, not ``d - 5``. Those signal a "no
+applicable method" error, except that ``=`` between values of different types is
+simply false.
+
+To round a time to a multiple of a duration see :func:`round-time` and
+:func:`truncate-time`.
+
+Comparison
+~~~~~~~~~~
+
+``>``, ``<=``, ``>=``, ``~=``, ``min``, and ``max`` follow from ``=`` and
+``<``, so they work too, as does sorting.
+
+.. method:: =
+   :specializer: <time>, <time>
+
+   :signature: t1 = t2 => equal?
+
+   :parameter t1: An instance of :class:`<time>`.
+   :parameter t2: An instance of :class:`<time>`.
+   :value equal?: An instance of :drm:`<boolean>`.
+
+   Whether the two are the same instant, to the microsecond.
+
+   .. code-block:: dylan
+
+      parse-time("2024-01-01T05:30:00+05:30") = parse-time("2024-01-01")  // => #t
+
+.. method:: =
+   :specializer: <duration>, <duration>
+
+   :signature: d1 = d2 => equal?
+
+   :parameter d1: An instance of :class:`<duration>`.
+   :parameter d2: An instance of :class:`<duration>`.
+   :value equal?: An instance of :drm:`<boolean>`.
+
+   Whether the two are the same number of nanoseconds.
+
+   .. code-block:: dylan
+
+      60 * $second = $minute  // => #t
+
+.. method:: <
+   :specializer: <time>, <time>
+
+   :signature: t1 < t2 => earlier?
+
+   :parameter t1: An instance of :class:`<time>`.
+   :parameter t2: An instance of :class:`<time>`.
+   :value earlier?: An instance of :drm:`<boolean>`.
+
+   Whether *t1* is an earlier instant than *t2*.
+
+   .. code-block:: dylan
+
+      $epoch < time-now()  // => #t
+
+.. method:: <
+   :specializer: <duration>, <duration>
+
+   :signature: d1 < d2 => shorter?
+
+   :parameter d1: An instance of :class:`<duration>`.
+   :parameter d2: An instance of :class:`<duration>`.
+   :value shorter?: An instance of :drm:`<boolean>`.
+
+   Whether *d1* is less than *d2*. A negative duration is less than a positive one.
+
+   .. code-block:: dylan
+
+      $second * -1 < $nanosecond  // => #t
+
+Addition
+~~~~~~~~
+
+.. method:: +
+   :specializer: <time>, <duration>
+
+   :signature: t + d => time
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value time: An instance of :class:`<time>`.
+
+   The time *d* after *t*, or before it if *d* is negative. Signals
+   :class:`<time-error>` if that is outside of the range of :class:`<time>`.
+
+   A day is always 24 hours here, so adding :const:`$day` doesn't keep the local
+   time of day across a daylight savings transition.
+
+   .. code-block:: dylan
+
+      compose-time(2024, $july, 4, 12, 30, 0, 0) + 90 * $minute  // 14:00
+
+.. method:: +
+   :specializer: <duration>, <time>
+
+   :signature: d + t => time
+
+   :parameter d: An instance of :class:`<duration>`.
+   :parameter t: An instance of :class:`<time>`.
+   :value time: An instance of :class:`<time>`.
+
+   The same as ``t + d``.
+
+.. method:: +
+   :specializer: <duration>, <duration>
+
+   :signature: d1 + d2 => duration
+
+   :parameter d1: An instance of :class:`<duration>`.
+   :parameter d2: An instance of :class:`<duration>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   The sum, to the nanosecond. A result beyond about 73 years either way signals an
+   arithmetic overflow error.
+
+   .. code-block:: dylan
+
+      $minute + 30 * $second  // 1m30s
+
+Subtraction
+~~~~~~~~~~~
+
+.. method:: -
+   :specializer: <time>, <time>
+
+   :signature: t1 - t2 => duration
+
+   :parameter t1: An instance of :class:`<time>`.
+   :parameter t2: An instance of :class:`<time>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   The time elapsed from *t2* to *t1*, which is negative if *t1* is the earlier.
+   It is a whole number of microseconds. Signals :class:`<time-error>` if the two
+   are too far apart for a :class:`<duration>`, a bit over 73 years.
+
+   .. code-block:: dylan
+
+      compose-time(2024, $march, 1, 0, 0, 0, 0)
+        - compose-time(2024, $february, 28, 0, 0, 0, 0)  // 2d
+
+.. method:: -
+   :specializer: <time>, <duration>
+
+   :signature: t - d => time
+
+   :parameter t: An instance of :class:`<time>`.
+   :parameter d: An instance of :class:`<duration>`.
+   :value time: An instance of :class:`<time>`.
+
+   The time *d* before *t*. Signals :class:`<time-error>` if that is outside of the
+   range of :class:`<time>`. ``(t + d) - d = t`` when ``t + d`` is in range.
+
+   .. code-block:: dylan
+
+      $epoch - 1500 * $nanosecond  // 1969-12-31T23:59:59.999999Z
+
+.. method:: -
+   :specializer: <duration>, <duration>
+
+   :signature: d1 - d2 => duration
+
+   :parameter d1: An instance of :class:`<duration>`.
+   :parameter d2: An instance of :class:`<duration>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   The difference, to the nanosecond. Signals an arithmetic overflow error if it is
+   out of range.
+
+   .. code-block:: dylan
+
+      $minute - 90 * $second  // -30s
+
+Multiplication and division
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. method:: *
+   :specializer: <duration>, <real>
+
+   :signature: d * n => duration
+
+   :parameter d: An instance of :class:`<duration>`.
+   :parameter n: An instance of :drm:`<real>`. Only integers currently work.
+   :value duration: An instance of :class:`<duration>`.
+
+   *n* times *d*. Although the method accepts any :drm:`<real>`, a float currently
+   signals an error. A result out of range signals an arithmetic overflow error.
+
+   .. code-block:: dylan
+
+      $second * 90     // 1m30s
+      $second * 1.5    // error; write 1500 * $millisecond
+
+.. method:: *
+   :specializer: <real>, <duration>
+
+   :signature: n * d => duration
+
+   :parameter n: An instance of :drm:`<real>`. Only integers currently work.
+   :parameter d: An instance of :class:`<duration>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   The same as ``d * n``.
+
+.. method:: /
+   :specializer: <duration>, <real>
+
+   :signature: d / n => duration
+
+   :parameter d: An instance of :class:`<duration>`.
+   :parameter n: An instance of :drm:`<real>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   *d* divided by an integer or float, rounded down (toward negative infinity) to a
+   whole number of nanoseconds. Dividing by the integer 0 currently returns a zero duration
+   rather than signaling an error.
+
+   .. code-block:: dylan
+
+      $second / 3       // 333ms333u333ns
+      $second * -1 / 3  // -333ms333u334ns
 
 Days of the week and months
 ---------------------------
