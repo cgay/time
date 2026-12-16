@@ -79,7 +79,7 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    As in Unix time, leap seconds aren't counted: every day has 86,400 seconds.
 
    Times are immutable. Usually one is made with :func:`time-now`,
-   :func:`compose-time`, or :func:`parse-time` rather than with ``make``, which
+   :func:`compose-time`, or :func:`parse-time` rather than with :drm:`make`, which
    is described next.
 
    Times can be compared, subtracted from one another, and have durations added
@@ -203,7 +203,7 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    *t*, negative for times before then. It ranges from -2\ :sup:`61` for
    :const:`$minimum-time` to 2\ :sup:`61` - 1 for :const:`$maximum-time`. Leap
    seconds aren't counted, and time zones play no part. It is the value given
-   to ``make``, so ``make(<time>, microseconds: time-microseconds(t))`` is equal
+   to :drm:`make`, so ``make(<time>, microseconds: time-microseconds(t))`` is equal
    to *t*:
 
    .. code-block:: dylan
@@ -410,17 +410,17 @@ whole **microseconds** and a :class:`<duration>` counts **nanoseconds**, so when
 the two are combined the duration is first truncated toward zero to whole
 microseconds: adding or subtracting 1,500ns moves a time by 1\ |us|.
 
-============================== ======================= =========================
-Expression                     Result                  Error when out of range
-============================== ======================= =========================
-``t + d``, ``d + t``           :class:`<time>`         :class:`<time-error>`
-``t - d``                      :class:`<time>`         :class:`<time-error>`
-``t1 - t2``                    :class:`<duration>`     :class:`<time-error>`
-``d1 + d2``, ``d1 - d2``       :class:`<duration>`     arithmetic overflow
-``d * n``, ``n * d``           :class:`<duration>`     overflow [#]_
-``d / n``                      :class:`<duration>`     :class:`<time-error>` [#]_
-``=``, ``<`` and relatives     :drm:`<boolean>`
-============================== ======================= =========================
+====================================== ======================= =========================
+Expression                             Result                  Error when out of range
+====================================== ======================= =========================
+``t + d``, ``d + t``                   :class:`<time>`         :class:`<time-error>`
+``t - d``                              :class:`<time>`         :class:`<time-error>`
+``t1 - t2``                            :class:`<duration>`     :class:`<time-error>`
+``d1 + d2``, ``d1 - d2``               :class:`<duration>`     arithmetic overflow
+``d * n``, ``n * d``                   :class:`<duration>`     overflow [#]_
+``d / n``                              :class:`<duration>`     :class:`<time-error>` [#]_
+:drm:`=`, :drm:`<` and relatives       :drm:`<boolean>`
+====================================== ======================= =========================
 
 .. [#] Arithmetic overflow for an integer *n*, :class:`<time-error>` for a float.
 .. [#] For division by zero, and for a float divisor as for multiplication.
@@ -429,11 +429,11 @@ Expression                     Result                  Error when out of range
 
 No other combinations are defined. In particular two times can't be added, a
 time can't be subtracted from a duration, two durations can't be multiplied or
-divided by each other, and there is no ``negative`` (unary minus): write
+divided by each other, and there is no :drm:`negative` (unary minus): write
 ``d * -1``. A duration can't be added to or compared with a plain number, which
 has no unit; write ``d - 5 * $second``, not ``d - 5``. Those signal a "no
-applicable method" error, except that ``=`` between values of different types is
-simply false.
+applicable method" error, except that :drm:`=` between values of different
+types is simply false.
 
 To round a time to a multiple of a duration see :func:`round-time` and
 :func:`truncate-time`.
@@ -441,8 +441,8 @@ To round a time to a multiple of a duration see :func:`round-time` and
 Comparison
 ~~~~~~~~~~
 
-``>``, ``<=``, ``>=``, ``~=``, ``min``, and ``max`` follow from ``=`` and
-``<``, so they work too, as does sorting.
+:drm:`>`, :drm:`<=`, :drm:`>=`, :drm:`~=`, :drm:`min`, and :drm:`max` follow
+from :drm:`=` and :drm:`<`, so they work too, as does sorting.
 
 .. method:: =
    :specializer: <time>, <time>
@@ -669,7 +669,7 @@ Days of the week and months
 
 There are exactly seven days and twelve months, each represented by a constant.
 Use those constants, or the functions that look them up, rather than calling
-``make``. Printing a day or month writes its long English name.
+:drm:`make`. Printing a day or month writes its long English name.
 
 .. class:: <day>
 
@@ -873,11 +873,11 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :parameter name: An instance of :drm:`<string>`.
    :parameter #key zones: A table to search instead of the loaded database. For
       tests.
-   :value zone: An instance of :class:`<zone>`, or ``#f``.
+   :value zone: An instance of :class:`<zone>`, or :drm:`#f`.
 
    The zone with the given name, which is the path of its file relative to the
    zoneinfo directory, such as "America/New_York" or "UTC". Underscores may also
-   be written as spaces. Case matters. Returns ``#f`` if there is no such zone;
+   be written as spaces. Case matters. Returns :drm:`#f` if there is no such zone;
    which names exist depends on the system's time zone package.
 
    Several names that link to one file share one zone object, so the
@@ -1130,7 +1130,7 @@ Formatting and parsing
    :signature: parse-time (input #key format zone) => (time)
 
    :parameter input: An instance of :drm:`<string>`.
-   :parameter #key format: A :class:`<time-format>`, or ``#f`` (the default) for
+   :parameter #key format: A :class:`<time-format>`, or :drm:`#f` (the default) for
       ISO 8601.
    :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
    :value time: An instance of :class:`<time>`.
@@ -1196,7 +1196,7 @@ Formatting and parsing
 
    :parameter stream: An instance of ``<stream>``.
    :parameter duration: An instance of :class:`<duration>`.
-   :parameter #key long?: An instance of :drm:`<boolean>`, by default ``#f``.
+   :parameter #key long?: An instance of :drm:`<boolean>`, by default :drm:`#f`.
 
    Writes *duration* to *stream*. A negative duration is a "-" followed by its
    absolute value.
