@@ -1,35 +1,39 @@
 .. highlight:: dylan
 
-****************
-The TIME library
-****************
+****
+TIME
+****
 
 .. current-library:: time
 .. current-module:: time
 
-This time library is intended as a modernization of Open Dylan's "date" module
-in the "system" library. It has microsecond precision and more efficient time
-representation, and a more complete API.
+This ``time`` library is intended as a modernization of Open Dylan's "date" module in the
+"system" library. It has a more efficient time representation and a more complete API
+including full support for time zones and parsing/formatting of :class:`<time>` and
+:class:`<duration>` objects.
+
+.. toctree::
+   :maxdepth: 2
+   :hidden:
 
 Current Status
 ==============
 
-* This is **alpha** software.
-* It works only on Linux (possibly on macOS but it hasn't been tried).
-* It works only on 64-bit machines.
-* It can get the current time, to microsecond precision.
-* It can format times and durations.
-* Fixed-offset timezones work.
-* Support for "aware" timezones is underway. TZif (RFC 9636) files are read in full,
-  including the footer rules.
-* The API should be considered provisional.
+As of December 2026 this library is new and should be considered **beta** software until
+it has seen more use.
 
-You have been warned. Enjoy!
+* Only tested on Linux and macOS.
+* No Windows support.
+* No 32-bit support. (Is it necessary?)
+* No leap second support.
+* No monotonic clock support.
+
+See also: `open issues on GitHub <https://github.com/cgay/time/issues>`_
 
 Reference
 =========
 
-Everything here is exported from the ``time`` module.
+All documented names are exported from the ``time`` module.
 
 Times
 -----
@@ -956,5 +960,4 @@ Indices and tables
 ==================
 
 * :ref:`genindex`
-* :ref:`modindex`
 * :ref:`search`
