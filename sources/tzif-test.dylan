@@ -1424,11 +1424,11 @@ end test;
 define test test-bytes-to-int64 ()
   assert-equal(0, bytes-to-int64(#[0, 0, 0, 0, 0, 0, 0, 0], 0, "test"));
   assert-equal(1, bytes-to-int64(#[0, 0, 0, 0, 0, 0, 0, 1], 0, "test"));
-  assert-equal(ga/-(ga/^(2, 63), 1),
+  assert-equal(ga--(ga-^(2, 63), 1),
                bytes-to-int64(#[127, 255, 255, 255, 255, 255, 255, 255], 0, "test"));
   assert-equal(-1, bytes-to-int64(#[255, 255, 255, 255, 255, 255, 255, 255], 0, "test"));
   assert-equal(-2, bytes-to-int64(#[255, 255, 255, 255, 255, 255, 255, 254], 0, "test"));
-  assert-equal(ga/^(-2, 63),
+  assert-equal(ga-^(-2, 63),
                bytes-to-int64(#[128, 0, 0, 0, 0, 0, 0, 0], 0, "test"));
 end test;
 

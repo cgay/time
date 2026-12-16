@@ -356,7 +356,7 @@ define function decode-tzif-data-block
                        4 => bytes-to-int32;
                        8 => bytes-to-int64;
                      end;
-  let previous-transition = #f;         // in seconds, maybe a ga/<integer>
+  let previous-transition = #f;         // in seconds, maybe a ga-<integer>
   let beyond-maximum-time? = #f;
   for (i from 0 below tzif.tzif-time-count)
     let transition-time = bytes-to-int(data, trans-time-start + (i * time-size), "transtime");
@@ -406,7 +406,7 @@ end function;
 // $minimum-time or $maximum-time, respectively.
 define function seconds-to-time
     (seconds) => (time :: <time>, range :: one-of(#"before", #"within", #"after"))
-  let micros = ga/*(seconds, $micros/second);
+  let micros = ga-*(seconds, $micros/second);
   case
     micros < $minimum-integer => values($minimum-time, #"before");
     $maximum-integer < micros => values($maximum-time, #"after");
@@ -582,7 +582,7 @@ define function bytes-to-int32 (bytes, start, id) => (i :: <integer>)
   end
 end function;
 
-define function bytes-to-int64 (bytes, start, id) => (i :: ga/<integer>)
+define function bytes-to-int64 (bytes, start, id) => (i :: ga-<integer>)
   // Conveniently, RFC 8536 says the most negative time SHOULD be -2^59, so we
   // can hope for no overflow due to tag bits here. No mention of most positive
   // time value so let's just hope no one needs a time more than 14 billion
@@ -590,7 +590,7 @@ define function bytes-to-int64 (bytes, start, id) => (i :: ga/<integer>)
   let high-order-byte :: <byte> = bytes[start];
   if (logbit?(7, high-order-byte))
     // Negative number. Parse the complement as unsigned and then negate it.
-    ga/-(0, ga/+(ga/logior(ga/ash(logxor(255, high-order-byte), 56),
+    ga--(0, ga-+(ga-logior(ga-ash(logxor(255, high-order-byte), 56),
                            ash(logxor(255, bytes[start + 1]), 48),
                            ash(logxor(255, bytes[start + 2]), 40),
                            ash(logxor(255, bytes[start + 3]), 32),
@@ -600,7 +600,7 @@ define function bytes-to-int64 (bytes, start, id) => (i :: ga/<integer>)
                            logxor(255, bytes[start + 7])),
                  1))
   else
-    ga/logior(ga/ash(high-order-byte, 56),
+    ga-logior(ga-ash(high-order-byte, 56),
               ash(bytes[start + 1], 48),
               ash(bytes[start + 2], 40),
               ash(bytes[start + 3], 32),

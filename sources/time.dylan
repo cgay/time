@@ -161,9 +161,9 @@ define method compose-duration
  => (d :: <duration>)
   // A term may be out of range even though the sum isn't, so use larger integers.
   let total-seconds
-    = ga/+(ga/+(ga/*(days, 86400), ga/*(hours, 3600)),
-           ga/+(ga/*(minutes, 60), seconds));
-  let total = ga/+(ga/*(total-seconds, 1_000_000_000), nanoseconds);
+    = ga-+(ga-+(ga-*(days, 86400), ga-*(hours, 3600)),
+           ga-+(ga-*(minutes, 60), seconds));
+  let total = ga-+(ga-*(total-seconds, 1_000_000_000), nanoseconds);
   if (total = 0)
     time-error("compose-duration requires a non-zero duration");
   end;
@@ -254,7 +254,7 @@ end;
 // Signals <time-error> if the difference is too large for a <duration>.
 define method \- (t1 :: <time>, t2 :: <time>) => (d :: <duration>)
   // Times may be far enough apart that the difference doesn't fit in an <integer>.
-  let micros = ga/-(t1.%microseconds, t2.%microseconds);
+  let micros = ga--(t1.%microseconds, t2.%microseconds);
   if (micros < truncate/($minimum-integer, 1000)
         | micros > truncate/($maximum-integer, 1000))
     time-error("the difference between %s and %s is too large for a <duration>",
@@ -391,7 +391,7 @@ define function integer-magnitude (n :: <integer>) => (magnitude)
     n
   else
     // Not -n, which is wrong for $minimum-integer.
-    ga/+(- (n + 1), 1)
+    ga-+(- (n + 1), 1)
   end
 end function;
 
@@ -402,7 +402,7 @@ define function checked-duration
     = if (magnitude <= $maximum-integer)
         let n = as(<integer>, magnitude);
         if (negative?) - n else n end
-      elseif (negative? & ga/-(magnitude, 1) <= $maximum-integer)
+      elseif (negative? & ga--(magnitude, 1) <= $maximum-integer)
         $minimum-integer
       else
         time-error("the result is too large for a <duration>");
@@ -414,15 +414,15 @@ define function multiply-by-float
     (d :: <duration>, r :: <float>) => (d :: <duration>)
   let nanos = d.duration-nanoseconds;
   let (m, e) = float-magnitude(r);
-  let product = ga/*(integer-magnitude(nanos), m);
+  let product = ga-*(integer-magnitude(nanos), m);
   // Apply the power of two, stopping early once the answer is settled.
   let n :: <integer> = e;
   while (n > 0 & product > 0 & product <= $maximum-integer)
-    product := ga/*(product, 2);
+    product := ga-*(product, 2);
     n := n - 1;
   end;
   while (n < 0 & product > 0)
-    product := ga/floor/(product, 2);
+    product := ga-floor/(product, 2);
     n := n + 1;
   end;
   checked-duration(product, (nanos < 0) ~= (r < 0))
@@ -433,19 +433,19 @@ define function long-divide
     (numerator, denominator) => (quotient, remainder)
   let shifted = denominator;
   let shifts :: <integer> = 0;
-  while (ga/*(shifted, 2) <= numerator)
-    shifted := ga/*(shifted, 2);
+  while (ga-*(shifted, 2) <= numerator)
+    shifted := ga-*(shifted, 2);
     shifts := shifts + 1;
   end;
   let quotient = 0;
   let remainder = numerator;
   for (i from 0 to shifts)
-    quotient := ga/*(quotient, 2);
+    quotient := ga-*(quotient, 2);
     if (shifted <= remainder)
-      remainder := ga/-(remainder, shifted);
-      quotient := ga/+(quotient, 1);
+      remainder := ga--(remainder, shifted);
+      quotient := ga-+(quotient, 1);
     end;
-    shifted := ga/floor/(shifted, 2);
+    shifted := ga-floor/(shifted, 2);
   end;
   values(quotient, remainder)
 end function;
@@ -459,21 +459,21 @@ define function divide-by-float
   let denominator = m;
   let n :: <integer> = e;
   // Past this the quotient can't fit, since m < 2 ^ 53.
-  let limit = ga/*($maximum-integer, 9007199254740992);
+  let limit = ga-*($maximum-integer, 9007199254740992);
   while (n < 0 & numerator > 0 & numerator <= limit)
-    numerator := ga/*(numerator, 2);
+    numerator := ga-*(numerator, 2);
     n := n + 1;
   end;
   // Past this the magnitude of the quotient is less than one.
   while (n > 0 & denominator <= numerator)
-    denominator := ga/*(denominator, 2);
+    denominator := ga-*(denominator, 2);
     n := n - 1;
   end;
   let (quotient, remainder) = long-divide(numerator, denominator);
   let negative? = (nanos < 0) ~= (r < 0);
   // Round toward negative infinity, as integer division does.
   if (negative? & remainder > 0)
-    quotient := ga/+(quotient, 1);
+    quotient := ga-+(quotient, 1);
   end;
   checked-duration(quotient, negative?)
 end function;

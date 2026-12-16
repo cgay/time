@@ -884,7 +884,7 @@ define method parse-iso8601-duration
       end;
       let n = 0;
       while (digit?())
-        n := ga/+(ga/*(n, 10), next-digit());
+        n := ga-+(ga-*(n, 10), next-digit());
         // Stop here so that a very long number stays cheap.
         if (n > $maximum-integer)
           fail("too large for a <duration>");
@@ -936,7 +936,7 @@ define method parse-iso8601-duration
       end;
       weeks? := (designator == 'W');
       last-rank := rank;
-      total := ga/+(total, ga/+(ga/*(n, unit.duration-nanoseconds), fraction | 0));
+      total := ga-+(total, ga-+(ga-*(n, unit.duration-nanoseconds), fraction | 0));
     end;
   end while;
   if (in-time? & last-rank <= 1)
@@ -945,7 +945,7 @@ define method parse-iso8601-duration
   if (last-rank == 0)
     fail("there are no components");
   end;
-  let nanos = if (negative?) ga/-(0, total) else total end;
+  let nanos = if (negative?) ga--(0, total) else total end;
   if (nanos < $minimum-integer | nanos > $maximum-integer)
     fail("too large for a <duration>");
   end;

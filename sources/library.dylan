@@ -118,7 +118,7 @@ define module %time
     import: { format, format-to-string };
   use format-out;
   use generic-arithmetic,
-    prefix: "ga/";
+    prefix: "ga-";
   use locators;
   use operating-system,
     prefix: "os/";
