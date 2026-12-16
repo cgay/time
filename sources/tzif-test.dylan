@@ -260,9 +260,9 @@ define function check-zone-at
   let at = compose-time(instant[0], as(<month>, instant[1]), instant[2],
                         instant[3], instant[4], instant[5], 0);
   let where = format-to-string("%s at %s", zone.zone-name, instant);
-  assert-equal(offset, zone-offset-seconds(zone, time: at),
+  assert-equal(offset, zone-offset-seconds(at, zone),
                format-to-string("%s: offset", where));
-  assert-equal(abbrev, zone-abbreviation(zone, time: at),
+  assert-equal(abbrev, zone-abbreviation(at, zone),
                format-to-string("%s: abbreviation", where));
   assert-equal(dst?, daylight-savings?(at, zone),
                format-to-string("%s: dst?", where));
@@ -419,7 +419,7 @@ define test test-load-tzif-file ()
     end;
   end;
   let zone = load-tzif-file("Hongkong", path);
-  assert-equal("HKT", zone.zone-abbreviation);
+  assert-equal("HKT", zone-abbreviation(time-now(), zone));
   assert-equal("Hongkong", zone.zone-name);
   // There are 70 transitions. The first one, at -2^59 seconds, is before $minimum-time so
   // it is merged into the oldest subzone.
@@ -754,16 +754,16 @@ define test test-footer-far-from-now ()
   assert-equal(compose-time(2430, $march, 10, 7, 0, 0, 0), summer.subzone-start-time);
   // The extremes of time don't cause any trouble.
   for (extreme in vector($minimum-time, $maximum-time))
-    assert-no-errors(zone-offset-seconds(zone, time: extreme));
-    assert-true(member?(zone-offset-seconds(zone, time: extreme), #[-18000, -14400]));
+    assert-no-errors(zone-offset-seconds(extreme, zone));
+    assert-true(member?(zone-offset-seconds(extreme, zone), #[-18000, -14400]));
   end;
   let sydney = load-test-zone("Test/Sydney",
                               make-tzif-bytes(types: #[#[36000, 0, 0]],
                                               abbreviations: "AEST\0",
                                               footer: "AEST-10AEDT,M10.1.0,M4.1.0/3"));
   for (extreme in vector($minimum-time, $maximum-time))
-    assert-no-errors(zone-offset-seconds(sydney, time: extreme));
-    assert-true(member?(zone-offset-seconds(sydney, time: extreme), #[36000, 39600]));
+    assert-no-errors(zone-offset-seconds(extreme, sydney));
+    assert-true(member?(zone-offset-seconds(extreme, sydney), #[36000, 39600]));
   end;
   // A period that began before the earliest representable time starts there.
   assert-equal($minimum-time, zone-subzone(sydney, $minimum-time).subzone-start-time);
@@ -1444,11 +1444,11 @@ define test test-us-eastern-sanity-check ()
 
   // One microsecond before 2021-03-14T07:00:00Z it is still EST.
   let t1 = compose-time(2021, $march, 14, 6, 59, 59, 999_999);
-  assert-equal(-5 * 60 * 60, zone-offset-seconds(us-eastern, time: t1));
+  assert-equal(-5 * 60 * 60, zone-offset-seconds(t1, us-eastern));
 
   // At 2021-03-14T07:00:00Z it has switched to EDT.
   let t2 = compose-time(2021, $march, 14, 7, 0, 0, 0);
-  assert-equal(-4 * 60 * 60, zone-offset-seconds(us-eastern, time: t2));
+  assert-equal(-4 * 60 * 60, zone-offset-seconds(t2, us-eastern));
 
   // Formatting applies the offset in effect at the time being formatted.
   let fmt = "{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{micros}{offset}";
@@ -1463,9 +1463,9 @@ define test test-us-eastern-sanity-check ()
 
   // One microsecond before 2021-11-07T06:00:00Z it is still EDT.
   let t3 = compose-time(2021, $november, 7, 5, 59, 59, 999_999);
-  assert-equal(-4 * 60 * 60, zone-offset-seconds(us-eastern, time: t3));
+  assert-equal(-4 * 60 * 60, zone-offset-seconds(t3, us-eastern));
 
   // At 2021-11-07T06:00:00Z it has switched back to EST.
   let t4 = compose-time(2021, $november, 7, 6, 0, 0, 0);
-  assert-equal(-5 * 60 * 60, zone-offset-seconds(us-eastern, time: t4));
+  assert-equal(-5 * 60 * 60, zone-offset-seconds(t4, us-eastern));
 end test;

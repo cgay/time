@@ -576,9 +576,10 @@ define generic local-to-time
 
 define method local-to-time
     (days :: <integer>, micros :: <integer>, zone :: <fixed-zone>) => (t :: <time>)
+  // A fixed zone's offset is the same at every time.
   let (days, micros)
     = adjust-for-zone-offset(days, micros,
-                             zone-offset-seconds(zone) * $micros/second);
+                             zone-offset-seconds($epoch, zone) * $micros/second);
   time-from-days(days, micros)
 end method;
 
@@ -588,7 +589,7 @@ define method local-to-time
   let days = days + carry;
   // The offset in effect `delta` days from the local time, read as if it were UTC.
   local method offset-near (delta :: <integer>) => (seconds :: <integer>)
-          zone-offset-seconds(zone, time: clamped-time-from-days(days + delta, micros))
+          zone-offset-seconds(clamped-time-from-days(days + delta, micros), zone)
         end;
   // No offset is as much as two days, so these are the offsets that were in effect
   // before and after any change near the local time.
@@ -600,7 +601,7 @@ define method local-to-time
     let (utc-days, utc-micros)
       = adjust-for-zone-offset(days, micros, offset * $micros/second);
     let time = clamped-time-from-days(utc-days, utc-micros);
-    if (zone-offset-seconds(zone, time: time) == offset & (~found | offset > found))
+    if (zone-offset-seconds(time, zone) == offset & (~found | offset > found))
       found := offset;
     end;
   end;
@@ -639,7 +640,7 @@ define method time-components
     (t :: <time>, #key zone :: <zone> = $UTC)
  => (y :: <integer>, mon :: <month>, d :: <integer>, h :: <integer>,
      min :: <integer>, sec :: <integer>, micro :: <integer>, dow :: <day>)
-  let offset-micros = -(zone-offset-seconds(zone, time: t) * $micros/second);
+  let offset-micros = -(zone-offset-seconds(t, zone) * $micros/second);
   // Split into days first so that applying the offset can't overflow.
   let (utc-days, utc-micros) = floor/(t.%microseconds, $micros/day);
   let (days, micros) = adjust-for-zone-offset(utc-days, utc-micros, offset-micros);

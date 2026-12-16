@@ -212,7 +212,8 @@ end function;
 
 define method format-zone-name
     (stream :: <stream>, zone :: <fixed-zone>)
-  format-zone-offset(stream, zone-offset-seconds(zone), colon?: #f, utc-name: #f);
+  // A fixed zone's offset is the same at every time.
+  format-zone-offset(stream, zone-offset-seconds($epoch, zone), colon?: #f, utc-name: #f);
 end method;
 
 define method format-zone-name
@@ -317,7 +318,7 @@ define method format-time
                    #"microsecond"  => microsecond;
                    #"day-of-week"  => day-of-week;
                    #"zone"         => zone;
-                   #"offset"       => zone-offset-seconds(zone, time: time);
+                   #"offset"       => zone-offset-seconds(time, zone);
                  end;
              let formatter :: <function> = item.tail;
              formatter(stream, value);

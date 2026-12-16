@@ -10,25 +10,22 @@ define sealed generic zone-name (zone :: <zone>) => (name :: <string>);
 define generic local-time-zone () => (zone :: <zone>);
 
 // The offset from UTC in seconds, positive east of Greenwich, including any daylight
-// savings adjustment, at time `time` in zone `zone`. For `<aware-zone>`
-// a time should be passed so the offset at that time may be determined. If
-// not provided, the current time is used instead.
+// savings adjustment, at `time` in `zone`.
 define sealed generic zone-offset-seconds
-    (zone :: <zone>, #key time) => (seconds :: <integer>);
+    (time :: <time>, zone :: <zone>) => (seconds :: <integer>);
 
 // The offset of `zone` from UTC in the form "+hh:mm" or "-hh:mm", e.g., "+00:00" for UTC
 // or "-04:00" for New York in summer. Seconds are only included when the offset isn't a
-// whole number of minutes. `time` is only used for an `<aware-zone>`, to pick the offset
-// in effect at that time, and defaults to `time-now()`.
+// whole number of minutes. `time` picks the offset in effect for an `<aware-zone>`; a
+// `<fixed-zone>` ignores it.
 define sealed generic zone-offset-string
-    (zone :: <zone>, #key time) => (offset :: <string>);
+    (time :: <time>, zone :: <zone>) => (offset :: <string>);
 
-// Returns the short name of `zone`, e.g. "EDT" or "UTC". For an `<aware-zone>` it comes
-// from the zone database (which uses forms like "+0330" for some zones) and depends on
-// `time`, by default the current time. A fixed zone without an abbreviation returns its
-// name.
+// Returns the short name of `zone` at `time`, e.g. "EDT" or "UTC". For an `<aware-zone>`
+// it comes from the zone database (which uses forms like "+0330" for some zones). A
+// fixed zone ignores `time`, and returns its name if it has no abbreviation.
 define generic zone-abbreviation
-    (zone :: <zone>, #key time) => (abbrev :: <string>);
+    (time :: <time>, zone :: <zone>) => (abbrev :: <string>);
 
 // Whether daylight savings time is in effect in `zone` at `time`; for a `<fixed-zone>`
 // this is always false. `time` is required since the value for an `<aware-zone>` differs
@@ -102,8 +99,9 @@ end method;
 
 define method print-object (zone :: <fixed-zone>, stream :: <stream>) => ()
   printing-object(zone, stream)
+    let now = time-now();
     format(stream, "%= (%s) %s",
-           zone.zone-name, zone-abbreviation(zone), zone-offset-string(zone));
+           zone.zone-name, zone-abbreviation(now, zone), zone-offset-string(now, zone));
   end;
 end method;
 
@@ -232,25 +230,22 @@ define function zone-subzone
 end function;
 
 define method zone-offset-seconds
-    (zone :: <fixed-zone>, #key time) => (minutes :: <integer>)
+    (time :: <time>, zone :: <fixed-zone>) => (seconds :: <integer>)
   zone.%offset-seconds
 end method;
 
 define method zone-offset-seconds
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
- => (minutes :: <integer>)
+    (time :: <time>, zone :: <aware-zone>) => (seconds :: <integer>)
   subzone-offset-seconds(zone-subzone(zone, time))
 end method;
 
 define method zone-abbreviation
-    (zone :: <fixed-zone>, #key time :: <time> = time-now())
- => (abbrev :: <string>)
+    (time :: <time>, zone :: <fixed-zone>) => (abbrev :: <string>)
   zone.%abbreviation | zone.zone-name
 end method;
 
 define method zone-abbreviation
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
- => (abbrev :: <string>)
+    (time :: <time>, zone :: <aware-zone>) => (abbrev :: <string>)
   subzone-abbrev(zone-subzone(zone, time))
 end method;
 
@@ -278,21 +273,9 @@ define /* inline */ function offset-to-string
   end
 end function;
 
-// Returns the zone offset string in the form "+hh:mm" or "-hh:mm" where 'hh'
-// and 'mm' are hours and minutes, followed by ":ss" if the offset isn't a whole
-// number of minutes. The `time` parameter is ignored by this
-// method.
 define method zone-offset-string
-    (zone :: <fixed-zone>, #key time) => (offset :: <string>)
-  offset-to-string(zone-offset-seconds(zone));
-end method;
-
-// Returns the zone offset string in the form "+hh:mm" or "-hh:mm" where 'hh'
-// and 'mm' are hours and minutes. If `time` is supplied then the offset at
-// that time is used, otherwise the offset at the current time is used.
-define method zone-offset-string
-    (zone :: <aware-zone>, #key time :: <time>?) => (offset :: <string>)
-  offset-to-string(zone-offset-seconds(zone, time: time | time-now()))
+    (time :: <time>, zone :: <zone>) => (offset :: <string>)
+  offset-to-string(zone-offset-seconds(time, zone))
 end method;
 
 

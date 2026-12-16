@@ -29,10 +29,10 @@ define test test-aware-zone-offsets ()
                                    subzone($epoch + $hour, 90, "EST", #t),
                                    subzone($epoch, 80, "EST", #t)));
 
-  assert-equal(80, zone-offset-seconds(zone, time: $epoch + $minute));
-  assert-equal(90, zone-offset-seconds(zone, time: $epoch + 2 * $hour));
-  assert-equal(100, zone-offset-seconds(zone, time: now));
-  assert-equal(100, zone-offset-seconds(zone)); // uses current time
+  assert-equal(80, zone-offset-seconds($epoch + $minute, zone));
+  assert-equal(90, zone-offset-seconds($epoch + 2 * $hour, zone));
+  assert-equal(100, zone-offset-seconds(now, zone));
+  assert-equal(100, zone-offset-seconds(time-now(), zone));
 end test;
 
 define test test-zone-offset-string ()
@@ -41,15 +41,15 @@ define test test-zone-offset-string ()
                  #[-1521, "-00:25:21"]])
     let (offset, want) = apply(values, item);
     let zone = make(<fixed-zone>, offset-seconds: offset, name: "x");
-    assert-equal(want, zone-offset-string(zone));
+    assert-equal(want, zone-offset-string(time-now(), zone));
   end;
   let new-york = find-zone("America/New_York");
   assert-equal("-05:00",
-               zone-offset-string(new-york,
-                                  time: compose-time(2021, $january, 15, 12, 0, 0, 0)));
+               zone-offset-string(compose-time(2021, $january, 15, 12, 0, 0, 0),
+                                  new-york));
   assert-equal("-04:00",
-               zone-offset-string(new-york,
-                                  time: compose-time(2021, $july, 15, 12, 0, 0, 0)));
+               zone-offset-string(compose-time(2021, $july, 15, 12, 0, 0, 0),
+                                  new-york));
 end test;
 
 define test test-compose-time-aware-zone ()
@@ -116,7 +116,7 @@ end test;
 // A fixed zone made without an abbreviation is known by its name.
 define test test-fixed-zone-without-abbreviation ()
   let zone = make(<fixed-zone>, offset-seconds: 3600, name: "Somewhere");
-  assert-equal("Somewhere", zone-abbreviation(zone));
+  assert-equal("Somewhere", zone-abbreviation(time-now(), zone));
   assert-no-errors(format-to-string("%=", zone));
 end test;
 
@@ -212,8 +212,8 @@ define test test-find-zone-from-etc-localtime ()
   let zone = find-zone-from-etc-localtime(root);
   assert-equal("localtime", zone & zone.zone-name);
   assert-equal(2 * 60 * 60,
-               zone & zone-offset-seconds(zone, time: compose-time(2021, $july, 1,
-                                                                   0, 0, 0, 0)));
+               zone & zone-offset-seconds(compose-time(2021, $july, 1, 0, 0, 0, 0),
+                                          zone));
   // Not a TZif file, and no file at all.
   let root = make-test-root("etc/localtime", "junk");
   assert-false(find-zone-from-etc-localtime(root));
@@ -223,16 +223,19 @@ end test;
 define test test-make-fixed-zone ()
   let india = make(<fixed-zone>, offset-seconds: 5 * 60 * 60 + 30 * 60);
   assert-equal("+05:30", zone-name(india));
-  assert-equal("+05:30", zone-abbreviation(india));
-  assert-equal("+05:30", zone-offset-string(india));
-  assert-equal(19800, zone-offset-seconds(india));
+  assert-equal("+05:30", zone-abbreviation(time-now(), india));
+  assert-equal("+05:30", zone-offset-string(time-now(), india));
+  assert-equal(19800, zone-offset-seconds(time-now(), india));
   assert-false(daylight-savings?(time-now(), india));
   // The time is required. Call through `apply` so the compiler doesn't warn.
   assert-signals(<error>, apply(daylight-savings?, list(india)));
+  assert-signals(<error>, apply(zone-offset-seconds, list(india)));
+  assert-signals(<error>, apply(zone-offset-string, list(india)));
+  assert-signals(<error>, apply(zone-abbreviation, list(india)));
   let named = make(<fixed-zone>, offset-seconds: -5 * 60 * 60,
                    name: "Peru", abbreviation: "PET");
   assert-equal("Peru", zone-name(named));
-  assert-equal("PET", zone-abbreviation(named));
+  assert-equal("PET", zone-abbreviation(time-now(), named));
   assert-equal("-00:25:21", zone-name(make(<fixed-zone>, offset-seconds: -1521)));
   assert-equal("1970-01-01T05:30:00.0+05:30",
                with-output-to-string (s)

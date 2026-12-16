@@ -813,13 +813,11 @@ change over time, read from the system's time zone database (TZif files, RFC
 :class:`<fixed-zone>`.
 
 Offsets are in seconds **east** of UTC, so they are negative in the Americas.
-The functions below that take a ``time:`` argument answer for that instant; for
-an aware zone it defaults to the current time, and a fixed zone ignores it.
-:func:`daylight-savings?` is different: it takes the time as its first argument,
-which is required. For
-times before the first transition in an aware zone's data the oldest information
-is used, and for times after the last one the rule in the TZif file, if it has
-one.
+The functions below that take a time and a zone answer for that instant. Both
+arguments are required; to ask about the present pass :func:`time-now`. A fixed
+zone ignores the time. For times before the first transition in an aware zone's
+data the oldest information is used, and for times after the last one the rule
+in the TZif file, if it has one.
 
 The zone database is loaded when the library is initialized, from the directory
 named by the ``TZDIR`` environment variable if it exists, else from the first of
@@ -925,10 +923,10 @@ The ``posix`` and ``right`` subdirectories are skipped.
 
 .. generic-function:: zone-offset-seconds
 
-   :signature: zone-offset-seconds (zone #key time) => (seconds)
+   :signature: zone-offset-seconds (time, zone) => (seconds)
 
+   :parameter time: An instance of :class:`<time>`.
    :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :class:`<time>`.
    :value seconds: An instance of :drm:`<integer>`.
 
    The offset from UTC in seconds, positive east of Greenwich, including any
@@ -936,31 +934,30 @@ The ``posix`` and ``right`` subdirectories are skipped.
 
    .. code-block:: dylan
 
-      zone-offset-seconds(find-zone("America/New_York"),
-                          time: compose-time(2024, $july, 1, 0, 0, 0, 0))
+      zone-offset-seconds(compose-time(2024, $july, 1, 0, 0, 0, 0),
+                          find-zone("America/New_York"))
       // => -14400
 
 .. generic-function:: zone-offset-string
 
-   :signature: zone-offset-string (zone #key time) => (offset)
+   :signature: zone-offset-string (time, zone) => (offset)
 
+   :parameter time: An instance of :class:`<time>`.
    :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :class:`<time>`.
    :value offset: An instance of :drm:`<string>`.
 
    The offset of *zone* from UTC in the form "+hh:mm" or "-hh:mm", followed by
    ":ss" if it isn't a whole number of minutes. UTC is "+00:00", not "Z".
 
-   *time* is only used when *zone* is an aware zone (``<aware-zone>``), to pick
-   the offset in effect at that time, and defaults to ``time-now()``. A fixed
-   zone ignores it.
+   *time* picks the offset in effect when *zone* is an aware zone
+   (``<aware-zone>``). A fixed zone ignores it.
 
 .. generic-function:: zone-abbreviation
 
-   :signature: zone-abbreviation (zone #key time) => (abbreviation)
+   :signature: zone-abbreviation (time, zone) => (abbreviation)
 
+   :parameter time: An instance of :class:`<time>`.
    :parameter zone: An instance of :class:`<zone>`.
-   :parameter #key time: An instance of :class:`<time>`.
    :value abbreviation: An instance of :drm:`<string>`.
 
    The short name of the zone, such as "UTC", "EST", or "EDT". For an aware zone
