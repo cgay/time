@@ -491,3 +491,58 @@ define test test-divide-duration-by-zero ()
   assert-signals(<time-error>, $second / -0.0);
   assert-signals(<time-error>, (0 * $second) / 0);
 end test;
+
+define test test-multiply-duration-by-float ()
+  local method nanos (d :: <duration>) => (n :: <integer>)
+          d.duration-nanoseconds
+        end;
+  assert-equal(1_500_000_000, nanos($second * 1.5));
+  assert-equal(1_500_000_000, nanos(1.5 * $second));
+  assert-equal(1_500_000_000, nanos($second * 1.5d0));
+  assert-equal(-1_500_000_000, nanos($second * -1.5));
+  assert-equal(-1_500_000_000, nanos(($second * -1) * 1.5));
+  assert-equal(1_500_000_000, nanos(($second * -1) * -1.5));
+  assert-equal(0, nanos($second * 0.0));
+  assert-equal(0, nanos($second * -0.0));
+  assert-equal(0, nanos((0 * $second) * 1.0d300));
+  // Fractions of a nanosecond are truncated toward zero.
+  assert-equal(1, nanos($nanosecond * 1.9d0));
+  assert-equal(-1, nanos($nanosecond * -1.9d0));
+  assert-equal(0, nanos($week * 1.0d-300));
+  // The float's exact value is used.
+  assert-equal(100_000_001, nanos($second * 0.1));
+  assert-equal(100_000_000, nanos($second * 0.1d0));
+  // No precision is lost for large durations.
+  let max = make(<duration>, nanoseconds: $maximum-integer);
+  let min = make(<duration>, nanoseconds: $minimum-integer);
+  assert-equal($maximum-integer, nanos(max * 1.0));
+  assert-equal($minimum-integer, nanos(min * 1.0d0));
+  assert-equal(floor/($maximum-integer, 2), nanos(max * 0.5));
+  assert-signals(<time-error>, max * -1.5);
+  assert-signals(<time-error>, min * -1.0);
+  assert-signals(<time-error>, $week * 1.0d300);
+  let infinity = 1.0d300 * 1.0d300;
+  let nan = infinity - infinity;
+  for (x in vector(infinity, - infinity, nan))
+    assert-signals(<time-error>, $second * x);
+    assert-signals(<time-error>, x * $second);
+    assert-signals(<time-error>, $second / x);
+  end;
+end test;
+
+define test test-divide-duration-by-float ()
+  local method nanos (d :: <duration>) => (n :: <integer>)
+          d.duration-nanoseconds
+        end;
+  assert-equal(400_000_000, nanos($second / 2.5));
+  assert-equal(666_666_666, nanos($second / 1.5));
+  // Rounding is toward negative infinity, as for an integer divisor.
+  assert-equal(-666_666_667, nanos($second / -1.5));
+  assert-equal(-1, nanos(($nanosecond * -1) / 1.0d300));
+  assert-equal(0, nanos($nanosecond / 1.0d300));
+  assert-equal(2_000_000_000, nanos($second / 0.5));
+  let max = make(<duration>, nanoseconds: $maximum-integer);
+  assert-equal($maximum-integer, nanos(max / 1.0));
+  assert-signals(<time-error>, max / 0.5);
+  assert-signals(<time-error>, $second / 1.0d-300);
+end test;

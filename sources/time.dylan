@@ -273,23 +273,159 @@ end method;
 
 // *
 
+// Multiplying by a float uses the float's exact binary value and truncates toward zero to
+// whole nanoseconds. It signals <time-error> if the float is infinite or a NaN, or if the
+// result is too large for a <duration>.
 define method \* (d :: <duration>, r :: <real>) => (d :: <duration>)
-  make(<duration>, nanoseconds: as(<integer>, d.duration-nanoseconds * r))
+  if (instance?(r, <float>))
+    multiply-by-float(d, r)
+  else
+    make(<duration>, nanoseconds: d.duration-nanoseconds * r)
+  end
 end;
 
 define /* inline */ method \* (r :: <real>, d :: <duration>) => (d :: <duration>)
   d * r
 end;
 
-// Rounds down to a whole number of nanoseconds. Signals <time-error> if `r` is zero.
+// Rounds down to a whole number of nanoseconds. Signals <time-error> if `r` is zero, and
+// for a float `r` as for multiplication.
 define /* inline */ method \/ (d :: <duration>, r :: <real>) => (d :: <duration>)
   // Without this check dividing by the integer 0 returns zero.
   if (zero?(r))
     time-error("cannot divide %s by zero", d);
   end;
-  make(<duration>, nanoseconds: floor/(d.duration-nanoseconds, r))
+  if (instance?(r, <float>))
+    divide-by-float(d, r)
+  else
+    make(<duration>, nanoseconds: floor/(d.duration-nanoseconds, r))
+  end
 end method;
 
+// Float arithmetic on durations is done with integers, since a double can't hold every
+// number of nanoseconds exactly.
+
+// The integers `m` and `e` such that the magnitude of `x`, which must be finite, is
+// m * 2 ^ e.
+define function float-magnitude
+    (x :: <float>) => (m :: <integer>, e :: <integer>)
+  let value = as(<double-float>, x);
+  // Only a NaN isn't equal to itself. Only an infinity is unchanged by halving, apart
+  // from zero. (Subtracting an infinity from itself to find out signals.)
+  if (~(value = value) | (value ~= 0.0d0 & value * 0.5d0 = value))
+    time-error("a duration can't be multiplied or divided by %=", x);
+  end;
+  let magnitude = abs(value);
+  let exponent :: <integer> = 0;
+  while (magnitude >= 9007199254740992.0d0) // 2 ^ 53
+    magnitude := magnitude / 2.0d0;
+    exponent := exponent + 1;
+  end;
+  let (whole, rest) = truncate(magnitude);
+  while (rest ~= 0.0d0)
+    magnitude := magnitude * 2.0d0;
+    exponent := exponent - 1;
+    let (w, r) = truncate(magnitude);
+    whole := w;
+    rest := r;
+  end;
+  values(whole, exponent)
+end function;
+
+// Float arithmetic works on magnitudes, which may be extended integers. Two operations of
+// generic-arithmetic are avoided because they give wrong results or signal at these sizes:
+// negating $minimum-integer, and dividing by a large number.
+define function integer-magnitude (n :: <integer>) => (magnitude)
+  if (n >= 0)
+    n
+  else
+    // Not -n, which is wrong for $minimum-integer.
+    ga/+(- (n + 1), 1)
+  end
+end function;
+
+// A <duration> of `magnitude` nanoseconds, negated if `negative?`.
+define function checked-duration
+    (magnitude, negative? :: <boolean>) => (d :: <duration>)
+  let nanos
+    = if (magnitude <= $maximum-integer)
+        let n = as(<integer>, magnitude);
+        if (negative?) - n else n end
+      elseif (negative? & ga/-(magnitude, 1) <= $maximum-integer)
+        $minimum-integer
+      else
+        time-error("the result is too large for a <duration>");
+      end;
+  make(<duration>, nanoseconds: nanos)
+end function;
+
+define function multiply-by-float
+    (d :: <duration>, r :: <float>) => (d :: <duration>)
+  let nanos = d.duration-nanoseconds;
+  let (m, e) = float-magnitude(r);
+  let product = ga/*(integer-magnitude(nanos), m);
+  // Apply the power of two, stopping early once the answer is settled.
+  let n :: <integer> = e;
+  while (n > 0 & product > 0 & product <= $maximum-integer)
+    product := ga/*(product, 2);
+    n := n - 1;
+  end;
+  while (n < 0 & product > 0)
+    product := ga/floor/(product, 2);
+    n := n + 1;
+  end;
+  checked-duration(product, (nanos < 0) ~= (r < 0))
+end function;
+
+// The quotient and remainder of two non-negative numbers, by binary long division.
+define function long-divide
+    (numerator, denominator) => (quotient, remainder)
+  let shifted = denominator;
+  let shifts :: <integer> = 0;
+  while (ga/*(shifted, 2) <= numerator)
+    shifted := ga/*(shifted, 2);
+    shifts := shifts + 1;
+  end;
+  let quotient = 0;
+  let remainder = numerator;
+  for (i from 0 to shifts)
+    quotient := ga/*(quotient, 2);
+    if (shifted <= remainder)
+      remainder := ga/-(remainder, shifted);
+      quotient := ga/+(quotient, 1);
+    end;
+    shifted := ga/floor/(shifted, 2);
+  end;
+  values(quotient, remainder)
+end function;
+
+// `r` must not be zero.
+define function divide-by-float
+    (d :: <duration>, r :: <float>) => (d :: <duration>)
+  let nanos = d.duration-nanoseconds;
+  let (m, e) = float-magnitude(r);
+  let numerator = integer-magnitude(nanos);
+  let denominator = m;
+  let n :: <integer> = e;
+  // Past this the quotient can't fit, since m < 2 ^ 53.
+  let limit = ga/*($maximum-integer, 9007199254740992);
+  while (n < 0 & numerator > 0 & numerator <= limit)
+    numerator := ga/*(numerator, 2);
+    n := n + 1;
+  end;
+  // Past this the magnitude of the quotient is less than one.
+  while (n > 0 & denominator <= numerator)
+    denominator := ga/*(denominator, 2);
+    n := n - 1;
+  end;
+  let (quotient, remainder) = long-divide(numerator, denominator);
+  let negative? = (nanos < 0) ~= (r < 0);
+  // Round toward negative infinity, as integer division does.
+  if (negative? & remainder > 0)
+    quotient := ga/+(quotient, 1);
+  end;
+  checked-duration(quotient, negative?)
+end function;
 
 // --- Building/decomposing times ---
 

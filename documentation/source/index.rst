@@ -324,12 +324,13 @@ Expression                     Result                  Error when out of range
 ``t - d``                      :class:`<time>`         :class:`<time-error>`
 ``t1 - t2``                    :class:`<duration>`     :class:`<time-error>`
 ``d1 + d2``, ``d1 - d2``       :class:`<duration>`     arithmetic overflow
-``d * n``, ``n * d``           :class:`<duration>`     arithmetic overflow
+``d * n``, ``n * d``           :class:`<duration>`     overflow [#]_
 ``d / n``                      :class:`<duration>`     :class:`<time-error>` [#]_
 ``=``, ``<`` and relatives     :drm:`<boolean>`
 ============================== ======================= =========================
 
-.. [#] For division by zero.
+.. [#] Arithmetic overflow for an integer *n*, :class:`<time-error>` for a float.
+.. [#] For division by zero, and for a float divisor as for multiplication.
 
 .. |us| unicode:: U+00B5 s
 
@@ -521,23 +522,31 @@ Multiplication and division
    :signature: d * n => duration
 
    :parameter d: An instance of :class:`<duration>`.
-   :parameter n: An instance of :drm:`<real>`. Only integers currently work.
+   :parameter n: An instance of :drm:`<real>`.
    :value duration: An instance of :class:`<duration>`.
 
-   *n* times *d*. Although the method accepts any :drm:`<real>`, a float currently
-   signals an error. A result out of range signals an arithmetic overflow error.
+   *n* times *d*. A result out of range signals an arithmetic overflow error
+   when *n* is an integer.
+
+   When *n* is a float the product is computed exactly from the float's binary
+   value and then truncated toward zero to whole nanoseconds. It signals
+   :class:`<time-error>` if *n* is infinite or a NaN, or the result is out of
+   range. Note that a literal such as ``0.1`` is a single float, a little more
+   than one tenth; write ``0.1d0`` for a double.
 
    .. code-block:: dylan
 
       $second * 90     // 1m30s
-      $second * 1.5    // error; write 1500 * $millisecond
+      $second * 1.5    // 1s500ms
+      $second * 0.1    // 100ms1ns
+      $second * 0.1d0  // 100ms
 
 .. method:: *
    :specializer: <real>, <duration>
 
    :signature: n * d => duration
 
-   :parameter n: An instance of :drm:`<real>`. Only integers currently work.
+   :parameter n: An instance of :drm:`<real>`.
    :parameter d: An instance of :class:`<duration>`.
    :value duration: An instance of :class:`<duration>`.
 
@@ -554,11 +563,12 @@ Multiplication and division
 
    *d* divided by an integer or float, rounded down (toward negative infinity) to a
    whole number of nanoseconds. Signals :class:`<time-error>` if
-   *n* is zero.
+   *n* is zero, and for a float *n* as ``d * n`` does.
 
    .. code-block:: dylan
 
       $second / 3       // 333ms333u333ns
+      $second / 2.5     // 400ms
       $second * -1 / 3  // -333ms333u334ns
 
 Days of the week and months
