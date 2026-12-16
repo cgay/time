@@ -256,7 +256,7 @@ end method;
 
 define method daylight-savings?
     (time :: <time>, zone :: <fixed-zone>)
- => (dst? :: <boolean>)
+ => (dst? == #f)
   #f
 end method;
 
