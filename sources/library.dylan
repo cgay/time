@@ -66,6 +66,8 @@ define module time
     // Conversions
     compose-time,               // make a <time> from its components
     time-components,            // break a <time> into its components
+    compose-duration,           // make a <duration> from its components
+    duration-components,        // break a <duration> into its components
     parse-time,                 // TODO: $iso-8601-format etc?
     parse-duration,
     parse-iso8601-duration,     // "PT1H30M"

@@ -18,6 +18,11 @@ define interface-specification-suite time-specification-suite ()
   // Durations
   sealed instantiable class <duration> (<object>);
   sealed generic function duration-nanoseconds (<duration>) => (<integer>);
+  sealed generic function compose-duration
+    (#"key", #"days", #"hours", #"minutes", #"seconds", #"nanoseconds")
+   => (<duration>);
+  sealed generic function duration-components
+    (<duration>) => (<integer>, <integer>, <integer>, <integer>, <integer>);
   constant $nanosecond :: <duration>;
   constant $microsecond :: <duration>;
   constant $millisecond :: <duration>;

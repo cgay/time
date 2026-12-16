@@ -305,6 +305,54 @@ Durations
       $second * 1.5                                 // the same
       make(<duration>)                              // zero
 
+.. generic-function:: compose-duration
+
+   :signature: compose-duration (#key days, hours, minutes, seconds, nanoseconds) => (duration)
+
+   :parameter #key days: An instance of :drm:`<integer>`, days of 24 hours, by
+      default 0.
+   :parameter #key hours: An instance of :drm:`<integer>`, by default 0.
+   :parameter #key minutes: An instance of :drm:`<integer>`, by default 0.
+   :parameter #key seconds: An instance of :drm:`<integer>`, by default 0.
+   :parameter #key nanoseconds: An instance of :drm:`<integer>`, by default 0.
+   :value duration: An instance of :class:`<duration>`.
+
+   The sum of the components. This is the counterpart of :func:`compose-time`.
+   The components are not range checked and any of them may be negative, so
+   they needn't be what :func:`duration-components` would return.
+
+   Signals :class:`<time-error>` if the sum is zero, including when no argument
+   is given or the arguments cancel out, or if it is out of the range of
+   :class:`<duration>`. For a zero duration use ``make(<duration>)``.
+
+   .. code-block:: dylan
+
+      compose-duration(days: 1, hours: 2, minutes: 3, seconds: 4)  // 1d2h3m4s
+      compose-duration(seconds: 90)                                // 1m30s
+      compose-duration(hours: 1, minutes: -15)                     // 45m
+
+.. generic-function:: duration-components
+
+   :signature: duration-components (duration) => (days, hours, minutes, seconds, nanoseconds)
+
+   :parameter duration: An instance of :class:`<duration>`.
+   :value days: An instance of :drm:`<integer>`.
+   :value hours: An instance of :drm:`<integer>`, -23 to 23.
+   :value minutes: An instance of :drm:`<integer>`, -59 to 59.
+   :value seconds: An instance of :drm:`<integer>`, -59 to 59.
+   :value nanoseconds: An instance of :drm:`<integer>`, -999,999,999 to
+      999,999,999.
+
+   Breaks *duration* into its parts, the counterpart of
+   :func:`time-components`. For a negative duration every part is negative or
+   zero. Passing the values to :func:`compose-duration` gives back an equal
+   duration, unless *duration* is zero, which that function won't make.
+
+   .. code-block:: dylan
+
+      let (days, hours, minutes, seconds, nanos)
+        = duration-components($second * -90);  // 0, 0, -1, -30, 0
+
 .. generic-function:: duration-nanoseconds
 
    :signature: duration-nanoseconds (duration) => (nanoseconds)

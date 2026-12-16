@@ -566,3 +566,59 @@ define test test-make-duration ()
   assert-equal($second * -1, make(<duration>, nanoseconds: -1_000_000_000));
   assert-signals(<error>, make(<duration>, nanoseconds: 1.0));
 end test;
+
+define test test-compose-duration ()
+  assert-equal($day + $hour * 2 + $minute * 3 + $second * 4 + $nanosecond * 5,
+               compose-duration(days: 1, hours: 2, minutes: 3, seconds: 4,
+                                nanoseconds: 5));
+  // Each argument defaults to zero.
+  assert-equal($day, compose-duration(days: 1));
+  assert-equal($hour, compose-duration(hours: 1));
+  assert-equal($minute, compose-duration(minutes: 1));
+  assert-equal($second, compose-duration(seconds: 1));
+  assert-equal($nanosecond, compose-duration(nanoseconds: 1));
+  // Components needn't be in range and may have mixed signs.
+  assert-equal($second * 90, compose-duration(seconds: 90));
+  assert-equal($minute * 45, compose-duration(hours: 1, minutes: -15));
+  assert-equal($second * -30, compose-duration(minutes: -1, seconds: 30));
+  // A zero result is an error.
+  assert-signals(<time-error>, compose-duration());
+  assert-signals(<time-error>, compose-duration(days: 0));
+  assert-signals(<time-error>, compose-duration(days: 0, hours: 0, minutes: 0,
+                                                seconds: 0, nanoseconds: 0));
+  assert-signals(<time-error>, compose-duration(minutes: 1, seconds: -60));
+  // Terms may be out of range as long as the sum isn't.
+  assert-equal($second, compose-duration(days: 1_000_000, hours: -24_000_000,
+                                         seconds: 1));
+  let max = make(<duration>, nanoseconds: $maximum-integer);
+  let min = make(<duration>, nanoseconds: $minimum-integer);
+  assert-equal(max, compose-duration(nanoseconds: $maximum-integer));
+  assert-equal(min, compose-duration(nanoseconds: $minimum-integer));
+  assert-signals(<time-error>, compose-duration(days: 30_000));
+  assert-signals(<time-error>, compose-duration(days: -30_000));
+  assert-signals(<time-error>, compose-duration(seconds: 1, nanoseconds: $maximum-integer));
+  assert-signals(<time-error>, compose-duration(seconds: -1, nanoseconds: $minimum-integer));
+  assert-signals(<time-error>, compose-duration(days: $maximum-integer));
+  assert-signals(<time-error>, compose-duration(days: $minimum-integer));
+end test;
+
+define test test-duration-components ()
+  local method parts (d :: <duration>)
+          let (days, hours, minutes, seconds, nanos) = duration-components(d);
+          vector(days, hours, minutes, seconds, nanos)
+        end;
+  assert-equal(#[0, 0, 0, 0, 0], parts($second * 0));
+  assert-equal(#[1, 2, 3, 4, 5], parts(compose-duration(days: 1, hours: 2, minutes: 3,
+                                      seconds: 4, nanoseconds: 5)));
+  assert-equal(#[0, 0, -1, -30, 0], parts($second * -90));
+  assert-equal(#[-1, -2, -3, -4, -5], parts(compose-duration(days: -1, hours: -2, minutes: -3,
+                                      seconds: -4, nanoseconds: -5)));
+  assert-equal(#[8, 0, 0, 0, 0], parts($week + $day));
+  assert-equal(#[0, 0, 0, 0, 999_999_999], parts($second - $nanosecond));
+  for (n in vector($minimum-integer, $maximum-integer, -1, 1, 90_061_000_000_001))
+    let d = make(<duration>, nanoseconds: n);
+    let (days, hours, minutes, seconds, nanos) = duration-components(d);
+    assert-equal(d, compose-duration(days: days, hours: hours, minutes: minutes,
+                                     seconds: seconds, nanoseconds: nanos));
+  end;
+end test;

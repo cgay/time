@@ -106,6 +106,22 @@ end;
 define sealed generic duration-nanoseconds
     (d :: <duration>) => (nanoseconds :: <integer>);
 
+// Return the <duration> that is the sum of the given numbers of days (of 24 hours), hours,
+// minutes, seconds, and nanoseconds, each 0 by default. The components are not range
+// checked and may be negative; 90 seconds is the same as 1 minute and 30 seconds. Signals
+// <time-error> if the sum is zero or is out of the range of <duration>.
+define sealed generic compose-duration
+    (#key days, hours, minutes, seconds, nanoseconds)
+ => (d :: <duration>);
+
+// Break `d` into days, hours (0 to 23), minutes and seconds (0 to 59), and nanoseconds
+// (less than a second). For a negative duration all of them are negative or zero.
+// `compose-duration` is the inverse, except for a zero duration, which it can't make.
+define sealed generic duration-components
+    (d :: <duration>)
+ => (days :: <integer>, hours :: <integer>, minutes :: <integer>, seconds :: <integer>,
+     nanoseconds :: <integer>);
+
 // Parse integers followed by units, such as "1h 30m", from `string` and return their sum
 // and the position after the last one. Signals <time-error> if there is none. See
 // $duration-units for the unit names.
@@ -138,6 +154,36 @@ define constant $minute :: <duration> = make(<duration>, nanoseconds: 1_000_000_
 define constant $hour :: <duration>   = make(<duration>, nanoseconds: 1_000_000_000 * 3600);
 define constant $day :: <duration>    = make(<duration>, nanoseconds: 1_000_000_000 * 3600 * 24);
 define constant $week :: <duration>   = make(<duration>, nanoseconds: 1_000_000_000 * 3600 * 24 * 7);
+
+define method compose-duration
+    (#key days :: <integer> = 0, hours :: <integer> = 0, minutes :: <integer> = 0,
+          seconds :: <integer> = 0, nanoseconds :: <integer> = 0)
+ => (d :: <duration>)
+  // A term may be out of range even though the sum isn't, so use larger integers.
+  let total-seconds
+    = ga/+(ga/+(ga/*(days, 86400), ga/*(hours, 3600)),
+           ga/+(ga/*(minutes, 60), seconds));
+  let total = ga/+(ga/*(total-seconds, 1_000_000_000), nanoseconds);
+  if (total = 0)
+    time-error("compose-duration requires a non-zero duration");
+  end;
+  if (total < $minimum-integer | total > $maximum-integer)
+    time-error("the duration is out of the range of <duration>");
+  end;
+  make(<duration>, nanoseconds: as(<integer>, total))
+end method;
+
+define method duration-components
+    (d :: <duration>)
+ => (days :: <integer>, hours :: <integer>, minutes :: <integer>, seconds :: <integer>,
+     nanoseconds :: <integer>)
+  // truncate/ gives every part the sign of the duration.
+  let (days, rest) = truncate/(d.duration-nanoseconds, $day.duration-nanoseconds);
+  let (hours, rest) = truncate/(rest, $hour.duration-nanoseconds);
+  let (minutes, rest) = truncate/(rest, $minute.duration-nanoseconds);
+  let (seconds, nanoseconds) = truncate/(rest, $second.duration-nanoseconds);
+  values(days, hours, minutes, seconds, nanoseconds)
+end method;
 
 
 // --- Arithmetic and comparisons ---
