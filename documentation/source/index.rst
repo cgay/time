@@ -372,6 +372,9 @@ always 24 hours and a week 7 such days; there are no constants for months or
 years, whose lengths vary.
 
 .. constant:: $nanosecond
+
+   1 nanosecond.
+
 .. constant:: $microsecond
 
    1,000 nanoseconds.
