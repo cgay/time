@@ -174,6 +174,27 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 
       let (year, month, day, hour) = time-components(time-now(), zone: local-time-zone());
 
+.. generic-function:: time-microseconds
+
+   :signature: time-microseconds (t) => (microseconds)
+
+   :parameter t: An instance of :class:`<time>`.
+   :value microseconds: An instance of :drm:`<integer>`.
+
+   The number of microseconds from :const:`$epoch` (1970-01-01T00:00:00Z) to
+   *t*, negative for times before then. It ranges from -2\ :sup:`61` for
+   :const:`$minimum-time` to 2\ :sup:`61` - 1 for :const:`$maximum-time`. Leap
+   seconds aren't counted, and time zones play no part. It is the value given
+   to ``make``, so ``make(<time>, microseconds: time-microseconds(t))`` is equal
+   to *t*:
+
+   .. code-block:: dylan
+
+      time-microseconds(compose-time(1970, $january, 1, 0, 0, 1, 500))  // => 1000500
+      time-microseconds(compose-time(1969, $december, 31, 23, 59, 59, 0))  // => -1000000
+
+   For whole seconds see :func:`as-unix-time`.
+
 .. generic-function:: as-unix-time
 
    :signature: as-unix-time (t) => (seconds microseconds)

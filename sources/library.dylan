@@ -30,6 +30,8 @@ define module time
     $minimum-time,
     $maximum-time,
 
+    time-microseconds,          // microseconds since $epoch
+
     as-unix-time,
     round-time,
     truncate-time,

@@ -26,6 +26,11 @@ end method;
 define constant $epoch :: <time>
   = make(<time>, microseconds: 0);
 
+// Returns the number of microseconds from $epoch (1970-01-01T00:00:00Z) to `t`, which is
+// negative for times before then. `make(<time>, microseconds: n)` is the inverse.
+define sealed generic time-microseconds
+    (t :: <time>) => (microseconds :: <integer>);
+
 // Returns `t` as a Unix time: the number of whole seconds since the epoch, rounded toward
 // the past, and the microseconds after that second.
 define sealed generic as-unix-time
@@ -231,6 +236,11 @@ define function add-microseconds
   end;
   make(<time>, microseconds: old + micros)
 end function;
+
+define method time-microseconds
+    (t :: <time>) => (microseconds :: <integer>)
+  t.%microseconds
+end method;
 
 // Unix time
 

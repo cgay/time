@@ -470,3 +470,17 @@ define test test-as-unix-time ()
     assert-equal(want-micros, micros);
   end;
 end test;
+
+define test test-time-microseconds ()
+  assert-equal(0, time-microseconds($epoch));
+  assert-equal(1_000_500, time-microseconds(compose-time(1970, $january, 1, 0, 0, 1, 500)));
+  assert-equal(-1_000_000,
+               time-microseconds(compose-time(1969, $december, 31, 23, 59, 59, 0)));
+  assert-equal(1_721_997_296_123_456,
+               time-microseconds(parse-time("2024-07-26T12:34:56.123456Z")));
+  assert-equal($minimum-integer, time-microseconds($minimum-time));
+  assert-equal($maximum-integer, time-microseconds($maximum-time));
+  for (t in vector($minimum-time, $epoch, $maximum-time))
+    assert-equal(t, make(<time>, microseconds: time-microseconds(t)));
+  end;
+end test;
