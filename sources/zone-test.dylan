@@ -1,14 +1,14 @@
 Module: time-test-suite
 
-define test test-naive-zone-offsets ()
-  assert-no-errors(make(<naive-zone>, offset-seconds: $min-offset-seconds, name: "min"));
-  assert-no-errors(make(<naive-zone>, offset-seconds: $max-offset-seconds, name: "max"));
-  assert-signals(<time-error>, make(<naive-zone>, offset-seconds: $min-offset-seconds - 1, name: "min-1"));
-  assert-signals(<time-error>, make(<naive-zone>, offset-seconds: $max-offset-seconds + 1, name: "max+1"));
+define test test-fixed-zone-offsets ()
+  assert-no-errors(make(<fixed-zone>, offset-seconds: $min-offset-seconds, name: "min"));
+  assert-no-errors(make(<fixed-zone>, offset-seconds: $max-offset-seconds, name: "max"));
+  assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: $min-offset-seconds - 1, name: "min-1"));
+  assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: $max-offset-seconds + 1, name: "max+1"));
 
   // Offsets that are an unusual number of seconds are valid.
-  assert-no-errors(make(<naive-zone>, offset-seconds: -123, name: "x"));
-  assert-no-errors(make(<naive-zone>, offset-seconds: 203, name: "x"));
+  assert-no-errors(make(<fixed-zone>, offset-seconds: -123, name: "x"));
+  assert-no-errors(make(<fixed-zone>, offset-seconds: 203, name: "x"));
 end test;
 
 define function subzone
@@ -40,7 +40,7 @@ define test test-zone-offset-string ()
                  #[50400, "+14:00"], #[-18000, "-05:00"], #[-12600, "-03:30"],
                  #[-1521, "-00:25:21"]])
     let (offset, want) = apply(values, item);
-    let zone = make(<naive-zone>, offset-seconds: offset, name: "x");
+    let zone = make(<fixed-zone>, offset-seconds: offset, name: "x");
     assert-equal(want, zone-offset-string(zone));
   end;
   let new-york = find-zone("America/New_York");
@@ -113,9 +113,9 @@ define test test-compose-time-positive-offsets ()
                compose-time(2000, $june, 1, 5, 40, 0, 0, zone: zone));
 end test;
 
-// A naive zone made without an abbreviation is known by its name.
-define test test-naive-zone-without-abbreviation ()
-  let zone = make(<naive-zone>, offset-seconds: 3600, name: "Somewhere");
+// A fixed zone made without an abbreviation is known by its name.
+define test test-fixed-zone-without-abbreviation ()
+  let zone = make(<fixed-zone>, offset-seconds: 3600, name: "Somewhere");
   assert-equal("Somewhere", zone-abbreviation(zone));
   assert-no-errors(format-to-string("%=", zone));
 end test;

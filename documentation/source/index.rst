@@ -468,8 +468,8 @@ Use those constants, or the functions that look them up, rather than calling
 Time zones
 ----------
 
-A zone says how local clocks differ from UTC. A *naive* zone, such as
-:const:`$utc`, has one fixed offset. An *aware* zone, such as those returned by
+A zone says how local clocks differ from UTC. A *fixed* zone, such as
+:const:`$utc`, has one offset that never changes. An *aware* zone, such as those returned by
 :func:`find-zone`, has an offset, abbreviation, and daylight savings status that
 change over time, read from the system's time zone database (TZif files, RFC
 9636). There is currently no public way to make a zone with an arbitrary fixed
@@ -477,7 +477,7 @@ offset.
 
 Offsets are in seconds **east** of UTC, so they are negative in the Americas.
 The functions below that take a ``time:`` argument answer for that instant; for
-an aware zone it defaults to the current time, and a naive zone ignores it. For
+an aware zone it defaults to the current time, and a fixed zone ignores it. For
 times before the first transition in an aware zone's data the oldest information
 is used, and for times after the last one the rule in the TZif file, if it has
 one.
@@ -499,7 +499,7 @@ The ``posix`` and ``right`` subdirectories are skipped.
 
 .. constant:: $utc
 
-   The naive :class:`<zone>` for Coordinated Universal Time: offset 0,
+   The fixed :class:`<zone>` for Coordinated Universal Time: offset 0,
    abbreviation "UTC", name "Coordinated Universal Time".
 
 .. function:: find-zone
@@ -588,7 +588,7 @@ The ``posix`` and ``right`` subdirectories are skipped.
    ":ss" if it isn't a whole number of minutes. UTC is "+00:00", not "Z".
 
    *time* is only used when *zone* is an aware zone (``<aware-zone>``), to pick
-   the offset in effect at that time, and defaults to ``time-now()``. A naive
+   the offset in effect at that time, and defaults to ``time-now()``. A fixed
    zone ignores it.
 
 .. generic-function:: zone-abbreviation
@@ -601,7 +601,7 @@ The ``posix`` and ``right`` subdirectories are skipped.
 
    The short name of the zone, such as "UTC", "EST", or "EDT". For an aware zone
    it is taken from the zone database, where some zones use a numeric form such
-   as "+0330". A naive zone with no abbreviation returns its name. Abbreviations
+   as "+0330". A fixed zone with no abbreviation returns its name. Abbreviations
    are not unique, so don't use one to identify a zone.
 
 .. generic-function:: zone-daylight-savings?
@@ -612,7 +612,7 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :parameter #key time: An instance of :class:`<time>`.
    :value dst?: An instance of :drm:`<boolean>`.
 
-   Whether daylight savings time is in effect. Always false for a naive zone.
+   Whether daylight savings time is in effect. Always false for a fixed zone.
 
 The next two functions exist mainly for the ``tzifdump`` program.
 
@@ -644,7 +644,7 @@ The next two functions exist mainly for the ``tzifdump`` program.
    transitions from oldest to newest (start time, abbreviation, offset in
    seconds, and whether it is daylight savings time), then the rule for later
    times, if any. The format is for people and may change. It is not defined for
-   naive zones such as :const:`$utc`.
+   fixed zones such as :const:`$utc`.
 
 Formatting and parsing
 ----------------------
@@ -705,7 +705,7 @@ Formatting and parsing
                                    possible but at least one
    ``{f1}`` to ``{f6}``            Fraction of a second, exactly that many
                                    digits
-   ``{zone}``                      For a naive zone, its offset as ``+hhmm``;
+   ``{zone}``                      For a fixed zone, its offset as ``+hhmm``;
                                    for an aware zone, its name
    ``{offset}``                    Offset as ``+hhmm``
    ``{offset:}``                   Offset as ``+hh:mm``

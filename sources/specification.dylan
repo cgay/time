@@ -86,14 +86,14 @@ define interface-specification-suite time-specification-suite ()
 
   // Zones
   sealed abstract class <zone> (<object>);
-  sealed instantiable class <naive-zone> (<zone>);
+  sealed instantiable class <fixed-zone> (<zone>);
   sealed instantiable class <aware-zone> (<zone>);
   sealed generic function local-time-zone () => (<zone>);
   sealed generic function zone-name (<zone>) => (<string>);
   sealed generic function zone-abbreviation (<zone>) => (<string>);
   sealed generic function zone-offset-seconds (<zone>) => (<integer>);
   sealed generic function zone-offset-string (<zone>) => (<string>);
-  constant $utc :: <naive-zone>;
+  constant $utc :: <fixed-zone>;
 end interface-specification-suite;
 
 ignore(time-specification-suite);
@@ -119,9 +119,9 @@ define sideways method make-test-instance
 end method;
 
 define sideways method make-test-instance
-    (class == <naive-zone>) => (zone :: <naive-zone>)
-  make(<naive-zone>,
-       name: "make-test-instance(<naive-zone>)",
+    (class == <fixed-zone>) => (zone :: <fixed-zone>)
+  make(<fixed-zone>,
+       name: "make-test-instance(<fixed-zone>)",
        offset-seconds: -1);
 end method;
 

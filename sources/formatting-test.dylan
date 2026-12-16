@@ -114,7 +114,7 @@ define test test-rfc3339-format ()
   assert-equal("1969-12-31T19:00:00.000000-05:00",
                with-output-to-string (s)
                  format-time(s, $rfc3339-microseconds, $epoch,
-                             zone: make(<naive-zone>,
+                             zone: make(<fixed-zone>,
                                         offset-seconds: -5 * 60 * 60,
                                         name: "x"))
                end);
@@ -124,7 +124,7 @@ define test test-rfc3339-format ()
                with-output-to-string (s)
                  let t = compose-time(2020, $february, 28, 19, 0, 0, 0);
                  format-time(s, $rfc3339-microseconds, t,
-                             zone: make(<naive-zone>,
+                             zone: make(<fixed-zone>,
                                         offset-seconds: 5 * 60 * 60,
                                         name: "x"))
                end);

@@ -383,7 +383,7 @@ define generic local-to-time
     (days :: <integer>, micros :: <integer>, zone :: <zone>) => (t :: <time>);
 
 define method local-to-time
-    (days :: <integer>, micros :: <integer>, zone :: <naive-zone>) => (t :: <time>)
+    (days :: <integer>, micros :: <integer>, zone :: <fixed-zone>) => (t :: <time>)
   let (days, micros)
     = adjust-for-zone-offset(days, micros,
                              zone-offset-seconds(zone) * $micros/second);

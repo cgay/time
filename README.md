@@ -43,15 +43,12 @@ The `time` library exports a single module, `time` which exports these classes:
 * `<duration>` - the elapsed time between two time instants, to nanosecond
   precision.
 
-* `<zone>` - A time zone, either "naive" or "aware". (See the next two
-  classes.)
-
-* `<naive-zone>` - A time zone that always represents the same offset from
-  UTC. The primary example of this is the `$utc` time zone itself.
-
-* `<aware-zone>` - A time zone that may have different abbreviations and
-  offsets from UTC over time due to daylight savings time and governmental
-  action. These zones use data from the the tzinfo (TODO: link) package.
+* `<zone>` - A time zone. Get one from `find-zone`, `local-time-zone`, or
+  `$utc`. There are two kinds, whose classes aren't exported: a fixed zone
+  (`<fixed-zone>`) always has the same offset from UTC, `$utc` being the primary
+  example, and an aware zone (`<aware-zone>`) may have different abbreviations
+  and offsets from UTC over time due to daylight savings time and governmental
+  action. Aware zones use data from the system's time zone database.
 
 * `<day>` - Represents a day of the week, with a name and short name.
 

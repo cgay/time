@@ -211,7 +211,7 @@ define /* inline */ function format-uppercase-am-pm
 end function;
 
 define method format-zone-name
-    (stream :: <stream>, zone :: <naive-zone>)
+    (stream :: <stream>, zone :: <fixed-zone>)
   format-zone-offset(stream, zone-offset-seconds(zone), colon?: #f, utc-name: #f);
 end method;
 

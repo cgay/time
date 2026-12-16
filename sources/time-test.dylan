@@ -10,7 +10,7 @@ end test;
 define test test-current-time-matches-system-clock ()
   let date = current-date();
   let now = time-now();
-  let zone = make(<naive-zone>,
+  let zone = make(<fixed-zone>,
                   offset-seconds: date-time-zone-offset(date) * 60, // from minutes
                   name: "local");
   let system-now = compose-time(date-year(date), as(<month>, date-month(date)),
@@ -24,8 +24,8 @@ define test test-current-time-matches-system-clock ()
                                now, system-now));
 end test;
 
-define function fixed-zone (offset-seconds :: <integer>) => (zone :: <naive-zone>)
-  make(<naive-zone>, offset-seconds: offset-seconds, name: "test")
+define function fixed-zone (offset-seconds :: <integer>) => (zone :: <fixed-zone>)
+  make(<fixed-zone>, offset-seconds: offset-seconds, name: "test")
 end function;
 
 define test test-compose-time ()
@@ -168,7 +168,7 @@ end test;
 // Applying a zone offset at the ends of the range doesn't overflow.
 define test test-time-components-extremes ()
   for (offset in #[-50400, 50400])
-    let zone = make(<naive-zone>, offset-seconds: offset, name: "x");
+    let zone = make(<fixed-zone>, offset-seconds: offset, name: "x");
     assert-no-errors(time-components($minimum-time, zone: zone));
     assert-no-errors(time-components($maximum-time, zone: zone));
   end;
