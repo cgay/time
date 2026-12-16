@@ -187,7 +187,7 @@ end test;
 
 define test test-find-zone-from-etc-sysconfig-clock ()
   let paris = find-zone("Europe/Paris");
-  for (item in #[#["etc/sysconfig/clock", "ZONE=\"Europe/Paris\"\nUTC=true\n"],
+  for (item in #[#["etc/sysconfig/clock", """ZONE="Europe/Paris"\nUTC=true\n"""],
                  #["etc/sysconfig/clock", "# Comment\nTIMEZONE = 'Europe/Paris'\n"],
                  #["etc/conf.d/clock", "TIMEZONE=Europe/Paris\n"]])
     let (file, contents) = apply(values, item);

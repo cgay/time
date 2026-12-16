@@ -67,7 +67,7 @@ define function parse-time-format (descriptor :: <string>) => (_ :: <sequence>)
                #t);
         ch == '}' =>
           if (~in-name?)
-            time-error("unmatched \"}\" in time format %=; use \"}}\" for a literal one",
+            time-error("""unmatched "}" in time format %=; use "}}" for a literal one""",
                        descriptor);
           end;
           let name = copy-sequence(descriptor, start: bpos, end: epos);
@@ -916,7 +916,7 @@ define method parse-iso8601-duration
             'H' => values(2, $hour);
             'M' =>
               if (~in-time?)
-                fail("months have no fixed length; minutes need a \"T\" before them");
+                fail("""months have no fixed length; minutes need a "T" before them""");
               end;
               values(3, $minute);
             'S' => values(4, $second);
