@@ -305,4 +305,24 @@ define test test-iso8601-duration-round-trip ()
                duration-nanoseconds(parse-iso8601-duration("PT2305843009.213693951S")));
 end test;
 
+// The absolute value of the most negative duration doesn't fit in an <integer>.
+define test test-format-duration-extremes ()
+  let max = make(<duration>, nanoseconds: $maximum-integer);
+  let min = make(<duration>, nanoseconds: $minimum-integer);
+  local method text (d :: <duration>, long? :: <boolean>) => (s :: <string>)
+          with-output-to-string (s)
+            format-duration(s, d, long?: long?)
+          end
+        end;
+  assert-equal("3812w3d23h56m49s213ms693u951ns", text(max, #f));
+  assert-equal("-3812w3d23h56m49s213ms693u952ns", text(min, #f));
+  assert-equal("3812 weeks 3 days 23 hours 56 minutes 49.213693951 seconds",
+               text(max, #t));
+  assert-equal("-3812 weeks 3 days 23 hours 56 minutes 49.213693952 seconds",
+               text(min, #t));
+  // Printing uses the short form.
+  assert-equal("-3812w3d23h56m49s213ms693u952ns", format-to-string("%s", min));
+  assert-no-errors(format-to-string("%=", min));
+end test;
+
 run-test-application();

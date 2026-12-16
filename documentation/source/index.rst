@@ -807,7 +807,8 @@ Formatting and parsing
 
    The short form uses the units w, d, h, m, s, ms, u (microseconds), and ns,
    omitting those that are zero: ``1w1d3h1ms``. Zero is ``0s``. It can be read
-   back by :func:`parse-duration`.
+   back by :func:`parse-duration`, except for the most negative duration,
+   which currently overflows while being parsed.
 
    The long form spells out weeks, days, hours, and minutes, and writes the rest
    as a decimal number of seconds: ``1 week 2 days 1 hour 3.5 seconds``. The

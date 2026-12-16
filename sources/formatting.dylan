@@ -578,11 +578,13 @@ define method format-duration
       write(stream, if (long?) "0 seconds" else "0s" end);
       return();
     end;
-    // A negative duration is written as a minus sign followed by its absolute value, so
-    // the divisions below only see positive numbers.
+    // A negative duration is written as a minus sign followed by its absolute value. The
+    // divisions below work on negative numbers because the absolute value of the most
+    // negative <integer> overflows.
     if (nanos < 0)
-      nanos := abs(nanos);
       write-element(stream, '-');
+    else
+      nanos := - nanos;
     end;
     let did-any-output? = #f;
     local method output (n :: <integer>, unit :: <string>)
@@ -598,10 +600,10 @@ define method format-duration
               let unit :: <string> = item.head;
               let d :: <duration> = item.tail;
               let unit-nanos = d.duration-nanoseconds;
-              let n = floor/(nanos, unit-nanos);
-              if (n > 0)
-                output(n, unit);
-                nanos := nanos - (n * unit-nanos);
+              let (n, rest) = truncate/(nanos, unit-nanos);
+              if (n < 0)
+                output(- n, unit);
+                nanos := rest;
               end;
             end for;
           end method;
@@ -611,11 +613,11 @@ define method format-duration
     end;
     do-units($format-duration-long-units);
     // Now just output a decimal number of seconds.
-    if (nanos > 0)
-      let (seconds, nanos) = floor/(nanos, 1_000_000_000);
+    if (nanos < 0)
+      let (seconds, nanos) = truncate/(nanos, 1_000_000_000);
       if (did-any-output?) write-element(stream, ' '); end;
-      print(seconds, stream);
-      iterate loop(n = nanos, i = 9)
+      print(- seconds, stream);
+      iterate loop(n = - nanos, i = 9)
         if (n > 0)
           let (q, r) = floor/(n, 10);
           if (r == 0)
