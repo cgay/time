@@ -145,7 +145,7 @@ define function find-zone-from-etc-sysconfig-clock
           let value = strip(parts[1]);
           // Remove the quotes, if any.
           if (value.size >= 2 & (value[0] == '"' | value[0] == '\'')
-                & value[value.size - 1] == value[0])
+                & value.last == value[0])
             value := copy-sequence(value, start: 1, end: value.size - 1);
           end;
           let zone = find-zone(value);
