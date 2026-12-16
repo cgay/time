@@ -809,7 +809,8 @@ Time zones
 ----------
 
 A zone says how local clocks differ from UTC. A *fixed* zone, such as
-:const:`$utc`, has one offset that never changes. An *aware* zone, such as those returned by
+:const:`$utc`, has one offset that never changes. An *aware* zone
+(:class:`<aware-zone>`), such as those returned by
 :func:`find-zone`, has an offset, abbreviation, and daylight savings status that
 change over time, read from the system's time zone database (TZif files, RFC
 9636). To make a zone with any fixed offset see
@@ -835,7 +836,8 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :keyword required name: An instance of :drm:`<string>`.
 
    A time zone. Get one from :func:`find-zone`, :func:`local-time-zone`, or
-   :const:`$utc`, or make a :class:`<fixed-zone>`.
+   :const:`$utc`, or make a :class:`<fixed-zone>`. Every zone is either a
+   :class:`<fixed-zone>` or an :class:`<aware-zone>`.
 
 .. class:: <fixed-zone>
 
@@ -861,6 +863,77 @@ The ``posix`` and ``right`` subdirectories are skipped.
       zone-name(india)                           // => "+05:30"
       format-time(*standard-output*, $rfc3339, $epoch, zone: india);
       // 1970-01-01T05:30:00.0+05:30
+
+.. class:: <aware-zone>
+
+   :superclasses: :class:`<zone>`
+
+   A zone whose offset from UTC, abbreviation, and daylight savings status change
+   over time, as described by a TZif file. Where a :class:`<fixed-zone>` ignores
+   the time it is asked about, an aware zone answers for that instant.
+
+   This class is **not exported** from the ``time`` module, so code using the
+   library can't name it, for example in a type declaration or a method
+   specializer. Declare such values as :class:`<zone>`; all of the functions on
+   zones accept them. To tell the two kinds apart, test for a
+   :class:`<fixed-zone>`:
+
+   .. code-block:: dylan
+
+      let zone :: <zone> = find-zone("America/New_York");
+      instance?(zone, <fixed-zone>)  // => #f, so it is an aware zone
+
+   Instances aren't made with :drm:`make`. They come from:
+
+   * :func:`find-zone`, for the zones in the system's database, including the one
+     named "UTC" (which is not the same object as :const:`$utc`).
+   * :func:`load-tzif-file`, for any TZif file.
+   * :func:`local-time-zone`, which returns an aware zone unless the settings
+     call for :const:`$utc` or none can be determined, when it returns
+     :const:`$utc`.
+
+   **Name.** :func:`zone-name` is the path of the zone's file relative to the
+   zoneinfo directory, or the name given to :func:`load-tzif-file`. Names that
+   link to one file share one zone object, which has only one of those names, so
+   it may differ from the name you passed to :func:`find-zone`. (Where the
+   database has a ``localtime`` link, the system's own zone may be named
+   "localtime".)
+   :func:`format-time` writes the name for ``{zone}``, and printing the zone
+   shows the name and the number of periods it has.
+
+   **Changes over time.** A TZif file lists *transitions*, the instants at which
+   the zone changed, and may end with a rule for the time after the last one,
+   usually the current daylight savings rule.
+   :func:`zone-offset-seconds`, :func:`zone-offset-string`,
+   :func:`zone-abbreviation`, and :func:`daylight-savings?` all take a time and
+   the zone, and answer for the period containing that time:
+
+   * before the first transition, from the oldest information in the file;
+   * between transitions, from the latest transition at or before the time;
+   * from the last transition on, from the rule if it describes daylight savings
+     time, and otherwise from the last transition, indefinitely.
+
+   :func:`daylight-savings?` reports what the database records for the period.
+
+   **Local times.** :func:`compose-time` and :func:`parse-time` convert a local
+   date and time in the zone to an instant, and a change of offset makes some
+   local times not occur and others occur twice; see :func:`compose-time` for
+   how those are resolved.
+
+   **Range.** A transition in the file that is earlier than
+   :const:`$minimum-time` is treated as being in effect from
+   :const:`$minimum-time`. One later than :const:`$maximum-time` is ignored, and
+   then so is the rule. A file whose offsets are out of the range allowed for a
+   :class:`<fixed-zone>` is rejected with a :class:`<time-error>`.
+
+   .. code-block:: dylan
+
+      let new-york = find-zone("America/New_York");
+      let july = compose-time(2024, $july, 1, 0, 0, 0, 0);
+      zone-offset-seconds(july, new-york)  // => -14400
+      zone-offset-string(july, new-york)   // => "-04:00"
+      zone-abbreviation(july, new-york)    // => "EDT"
+      daylight-savings?(july, new-york)    // => #t
 
 .. constant:: $utc
 
@@ -994,7 +1067,7 @@ The next two functions exist mainly for the ``tzifdump`` program.
 
    :parameter name: An instance of :drm:`<string>`, the name to give the zone.
    :parameter file: An instance of ``<file-locator>``.
-   :value zone: An aware :class:`<zone>`.
+   :value zone: An instance of :class:`<aware-zone>`.
 
    Reads the TZif file *file*. Signals :class:`<time-error>` if it isn't a valid
    TZif file, and a file system error if it can't be read. The zone is not added
@@ -1010,7 +1083,7 @@ The next two functions exist mainly for the ``tzifdump`` program.
 
    :signature: dump-zone (zone) => ()
 
-   :parameter zone: An aware :class:`<zone>`.
+   :parameter zone: An instance of :class:`<aware-zone>`.
 
    Writes a description of *zone* to standard output: its name, then its
    transitions from oldest to newest (start time, abbreviation, offset in
