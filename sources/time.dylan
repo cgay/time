@@ -86,12 +86,11 @@ define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <tim
 
 // <duration> represents the difference between two times, in nanoseconds. They
 // may be positive or negative. On 64 bit systems, with 2 tag bits, and 1 sign
-// bit, this gives a maximum duration of just over 73 years. Arithmetic that goes beyond
-// that signals an arithmetic overflow error.
+// bit, this gives a maximum duration of just over 73 years. Adding, subtracting, or
+// multiplying by an integer beyond that signals an arithmetic overflow error.
 //
-// Durations are immutable. They can be compared, added, subtracted, multiplied by an
-// integer (multiplying by a float currently signals an error), and divided by a real
-// number, which rounds down to a whole number of nanoseconds.
+// Durations are immutable. They can be compared, added, subtracted, and multiplied and
+// divided by real numbers. See the methods on `*` and `/` for rounding and errors.
 define class <duration> (<object>)
   constant slot duration-nanoseconds :: <integer> = 0,
     init-keyword: nanoseconds:;
