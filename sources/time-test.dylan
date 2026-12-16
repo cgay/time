@@ -484,3 +484,10 @@ define test test-time-microseconds ()
     assert-equal(t, make(<time>, microseconds: time-microseconds(t)));
   end;
 end test;
+
+define test test-divide-duration-by-zero ()
+  assert-signals(<time-error>, $second / 0);
+  assert-signals(<time-error>, $second / 0.0);
+  assert-signals(<time-error>, $second / -0.0);
+  assert-signals(<time-error>, (0 * $second) / 0);
+end test;

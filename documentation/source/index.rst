@@ -325,9 +325,11 @@ Expression                     Result                  Error when out of range
 ``t1 - t2``                    :class:`<duration>`     :class:`<time-error>`
 ``d1 + d2``, ``d1 - d2``       :class:`<duration>`     arithmetic overflow
 ``d * n``, ``n * d``           :class:`<duration>`     arithmetic overflow
-``d / n``                      :class:`<duration>`
+``d / n``                      :class:`<duration>`     :class:`<time-error>` [#]_
 ``=``, ``<`` and relatives     :drm:`<boolean>`
 ============================== ======================= =========================
+
+.. [#] For division by zero.
 
 .. |us| unicode:: U+00B5 s
 
@@ -551,8 +553,8 @@ Multiplication and division
    :value duration: An instance of :class:`<duration>`.
 
    *d* divided by an integer or float, rounded down (toward negative infinity) to a
-   whole number of nanoseconds. Dividing by the integer 0 currently returns a zero duration
-   rather than signaling an error.
+   whole number of nanoseconds. Signals :class:`<time-error>` if
+   *n* is zero.
 
    .. code-block:: dylan
 

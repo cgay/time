@@ -281,7 +281,12 @@ define /* inline */ method \* (r :: <real>, d :: <duration>) => (d :: <duration>
   d * r
 end;
 
+// Rounds down to a whole number of nanoseconds. Signals <time-error> if `r` is zero.
 define /* inline */ method \/ (d :: <duration>, r :: <real>) => (d :: <duration>)
+  // Without this check dividing by the integer 0 returns zero.
+  if (zero?(r))
+    time-error("cannot divide %s by zero", d);
+  end;
   make(<duration>, nanoseconds: floor/(d.duration-nanoseconds, r))
 end method;
 
