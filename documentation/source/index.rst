@@ -850,6 +850,57 @@ Formatting and parsing
 
       let (d, pos) = parse-duration("-1h 30m");  // -90 minutes, pos = 7
 
+   For ISO 8601 strings such as "PT1H30M" see :func:`parse-iso8601-duration`.
+
+.. generic-function:: format-iso8601-duration
+
+   :signature: format-iso8601-duration (stream duration) => ()
+
+   :parameter stream: An instance of ``<stream>``.
+   :parameter duration: An instance of :class:`<duration>`.
+
+   Writes *duration* to *stream* as an ISO 8601 duration, ``PnDTnHnMnS``. Zero
+   components are left out, except that zero itself is ``PT0S``. A day is 24
+   hours, so 36 hours is ``P1DT12H``; weeks are never written. Fractions of a
+   second use a "." and no trailing zeros, as in ``PT1.5S``. A negative duration
+   has a leading "-" (``-PT1M``), an extension that ISO 8601-2 and many
+   libraries share. :func:`parse-iso8601-duration` reads back every result.
+
+   .. code-block:: dylan
+
+      with-output-to-string (s)
+        format-iso8601-duration(s, 90 * $minute)
+      end                                     // => "PT1H30M"
+
+.. generic-function:: parse-iso8601-duration
+
+   :signature: parse-iso8601-duration (string) => (duration)
+
+   :parameter string: An instance of :drm:`<string>`.
+   :value duration: An instance of :class:`<duration>`.
+
+   Parses an ISO 8601 duration, which must be the whole of *string*. It has one
+   of these forms:
+
+   * ``PnW``, a number of weeks. Weeks can't be combined with other components.
+   * ``PnDTnHnMnS``, days, hours, minutes, and seconds. Any may be left out as
+     long as one remains, and "T" is written exactly when hours, minutes, or
+     seconds follow it.
+
+   A day is exactly 24 hours and a week 7 days. Numbers needn't be normalized
+   (``PT36H`` is allowed). Only seconds may have a fraction, of one to nine
+   digits after a "." or ",". A leading "-" negates the whole duration; "+" and
+   signs on single components are not accepted. Designators must be upper case.
+
+   Signals :class:`<time-error>` for anything else, including years and months
+   (``P1Y``, ``P1M``), whose lengths vary, and durations too large for a
+   :class:`<duration>`.
+
+   .. code-block:: dylan
+
+      parse-iso8601-duration("P1DT12H")  // 36 hours
+      parse-iso8601-duration("PT0.5S")   // 500 milliseconds
+
 
 Indices and tables
 ==================

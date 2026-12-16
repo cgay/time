@@ -68,6 +68,8 @@ define module time
     time-components,            // break a <time> into its components
     parse-time,                 // TODO: $iso-8601-format etc?
     parse-duration,
+    parse-iso8601-duration,     // "PT1H30M"
+    format-iso8601-duration,
     parse-day,                  // TODO: not sure about this
     format-time,
     format-duration,

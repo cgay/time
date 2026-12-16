@@ -246,4 +246,63 @@ define test test-parse-duration-unit-boundaries ()
   assert-signals(<time-error>, parse-duration("5"));
 end test;
 
+define function iso (d :: <duration>) => (s :: <string>)
+  with-output-to-string (s)
+    format-iso8601-duration(s, d)
+  end
+end function;
+
+define test test-format-iso8601-duration ()
+  assert-equal("PT0S", iso(0 * $second));
+  assert-equal("PT1H30M", iso(90 * $minute));
+  assert-equal("P1DT12H", iso(36 * $hour));
+  assert-equal("P14D", iso(2 * $week));
+  assert-equal("PT1.5S", iso(1500 * $millisecond));
+  assert-equal("PT0.000000001S", iso($nanosecond));
+  assert-equal("-PT1M", iso($minute * -1));
+  assert-equal("-PT0.5S", iso($millisecond * -500));
+  assert-equal("P1DT1H1M1.000001S",
+               iso($day + $hour + $minute + $second + $microsecond));
+end test;
+
+define test test-parse-iso8601-duration ()
+  for (item in vector(vector("PT0S", 0 * $second),
+                      vector("P0D", 0 * $second),
+                      vector("-PT0S", 0 * $second),
+                      vector("PT1H30M", 90 * $minute),
+                      vector("P1DT12H", 36 * $hour),
+                      vector("PT36H", 36 * $hour),
+                      vector("P2W", 2 * $week),
+                      vector("P3D", 3 * $day),
+                      vector("PT1M", $minute),
+                      vector("PT0.5S", 500 * $millisecond),
+                      vector("PT0,5S", 500 * $millisecond),
+                      vector("PT1.000000001S", $second + $nanosecond),
+                      vector("-P1DT1S", ($day + $second) * -1),
+                      vector("PT007S", 7 * $second)))
+    let (text, want) = apply(values, item);
+    assert-equal(want, parse-iso8601-duration(text), text);
+  end;
+  for (text in #["", "-", "P", "PT", "-P", "P1DT", "1H", "T1H", "PT1", "P1", "P1H",
+                 "PT1D", "PT1W", "P1Y", "P1M", "P1Y2M3D", "PT1S1M", "PT1H1H", "P1D2D",
+                 "P1DT1HT1M", "P1W1D", "P1D1W", "P1WT1H", "P1W1W", "pt1s", "PT1s",
+                 "+PT1S", "PT-1S", "--PT1S", " PT1S", "PT1S ", "PT1.5H", "P1.5D",
+                 "PT.5S", "PT1.S", "PT1.0000000001S", "PT1H30", "PTS",
+                 "PT99999999999999999999999999999S", "P1000000W",
+                 "PT2305843009.213693952S", "-PT2305843009.213693953S"])
+    assert-signals(<time-error>, parse-iso8601-duration(text), text);
+  end;
+end test;
+
+define test test-iso8601-duration-round-trip ()
+  for (nanos in vector(0, 1, -1, 999_999_999, -1_000_000_001, 90_061_000_000_001,
+                       $maximum-integer, $minimum-integer))
+    let d = make(<duration>, nanoseconds: nanos);
+    assert-equal(d, parse-iso8601-duration(iso(d)), iso(d));
+  end;
+  // The largest duration.
+  assert-equal($maximum-integer,
+               duration-nanoseconds(parse-iso8601-duration("PT2305843009.213693951S")));
+end test;
+
 run-test-application();

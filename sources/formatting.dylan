@@ -743,3 +743,178 @@ define method parse-duration
     time-error("no duration found in input at index %d: %=", start, s);
   end
 end method;
+
+// --- ISO 8601 durations ---
+
+// Writes `duration` to `stream` in the ISO 8601 form PnDTnHnMnS, e.g., "P1DT12H" or
+// "PT1.5S". Zero components are left out, except that zero itself is "PT0S". A day is 24
+// hours, and weeks are never written. A negative duration is written with a leading "-",
+// which is an extension to ISO 8601.
+define sealed generic format-iso8601-duration
+    (stream :: <stream>, duration :: <duration>) => ();
+
+// Parse the ISO 8601 duration that is the whole of `string`: "PnW", or "PnDTnHnMnS" with
+// any component left out as long as one remains. "T" precedes the hours, minutes, and
+// seconds. Only the seconds may have a fraction, of up to nine digits after a "." or ",".
+// A leading "-" negates the duration. Years and months are rejected since their lengths
+// vary. Signals <time-error> if `string` isn't such a duration or is too large for a
+// <duration>.
+define sealed generic parse-iso8601-duration
+    (string :: <string>) => (duration :: <duration>);
+
+define method format-iso8601-duration
+    (stream :: <stream>, duration :: <duration>) => ()
+  let nanos :: <integer> = duration.duration-nanoseconds;
+  if (nanos == 0)
+    write(stream, "PT0S");
+  else
+    if (nanos < 0)
+      write-element(stream, '-');
+    end;
+    write-element(stream, 'P');
+    // Divide before taking the absolute value, since that of the most negative
+    // <integer> overflows.
+    let (seconds, fraction) = truncate/(nanos, 1_000_000_000);
+    let fraction = abs(fraction);
+    let (days, rest) = floor/(abs(seconds), 24 * 60 * 60);
+    let (hours, rest) = floor/(rest, 60 * 60);
+    let (minutes, seconds) = floor/(rest, 60);
+    local method component (n :: <integer>, designator :: <character>) => ()
+            if (n > 0)
+              print(n, stream);
+              write-element(stream, designator);
+            end;
+          end;
+    component(days, 'D');
+    if (hours > 0 | minutes > 0 | seconds > 0 | fraction > 0)
+      write-element(stream, 'T');
+      component(hours, 'H');
+      component(minutes, 'M');
+      if (seconds > 0 | fraction > 0)
+        print(seconds, stream);
+        if (fraction > 0)
+          let digits = integer-to-string(fraction, size: 9, fill: '0');
+          let last = digits.size;
+          while (digits[last - 1] == '0')
+            last := last - 1;
+          end;
+          write-element(stream, '.');
+          write(stream, copy-sequence(digits, end: last));
+        end;
+        write-element(stream, 'S');
+      end;
+    end;
+  end;
+end method;
+
+define method parse-iso8601-duration
+    (string :: <string>) => (duration :: <duration>)
+  let len :: <integer> = string.size;
+  let pos :: <integer> = 0;
+  local
+    method fail (why :: <string>)
+      time-error("invalid ISO 8601 duration %=: %s", string, why);
+    end,
+    method accept (char :: <character>) => (found? :: <boolean>)
+      if (pos < len & string[pos] == char)
+        pos := pos + 1;
+        #t
+      end
+    end,
+    method digit? () => (digit? :: <boolean>)
+      pos < len & decimal-digit?(string[pos])
+    end,
+    method next-digit () => (value :: <integer>)
+      let value = as(<integer>, string[pos]) - as(<integer>, '0');
+      pos := pos + 1;
+      value
+    end;
+  let negative? = accept('-');
+  if (~accept('P'))
+    fail("expected \"P\"");
+  end;
+  // The magnitude in nanoseconds. It may not fit in an <integer>.
+  let total = 0;
+  let in-time? = #f;
+  let weeks? = #f;
+  // Components must appear in this order: W or D, H, M, S.
+  let last-rank :: <integer> = 0;
+  while (pos < len)
+    if (accept('T'))
+      if (in-time?)
+        fail("\"T\" appears twice");
+      end;
+      in-time? := #t;
+    else
+      if (~digit?())
+        fail("expected a number");
+      end;
+      let n = 0;
+      while (digit?())
+        n := ga/+(ga/*(n, 10), next-digit());
+        // Stop here so that a very long number stays cheap.
+        if (n > $maximum-integer)
+          fail("too large for a <duration>");
+        end;
+      end;
+      let fraction :: false-or(<integer>) = #f; // in nanoseconds
+      if (accept('.') | accept(','))
+        let value = 0;
+        let count = 0;
+        while (count < 9 & digit?())
+          value := value * 10 + next-digit();
+          count := count + 1;
+        end;
+        if (count == 0 | digit?())
+          fail("a fraction must have one to nine digits");
+        end;
+        fraction := value * 10 ^ (9 - count);
+      end;
+      if (pos >= len)
+        fail("a number must be followed by a designator");
+      end;
+      let designator = string[pos];
+      pos := pos + 1;
+      let (rank, unit)
+        = select (designator)
+            'W' => values(1, $week);
+            'D' => values(1, $day);
+            'H' => values(2, $hour);
+            'M' =>
+              if (~in-time?)
+                fail("months have no fixed length; minutes need a \"T\" before them");
+              end;
+              values(3, $minute);
+            'S' => values(4, $second);
+            'Y' => fail("years have no fixed length");
+            otherwise => fail("unknown designator; designators are upper case");
+          end;
+      if (in-time? ~= (rank > 1))
+        fail("\"T\" must come before hours, minutes, and seconds, and after days");
+      end;
+      if (fraction & designator ~== 'S')
+        fail("only seconds may have a fraction");
+      end;
+      if (weeks? | (designator == 'W' & last-rank > 0))
+        fail("weeks can't be combined with other components");
+      end;
+      if (rank <= last-rank)
+        fail("components are repeated or out of order");
+      end;
+      weeks? := (designator == 'W');
+      last-rank := rank;
+      total := ga/+(total, ga/+(ga/*(n, unit.duration-nanoseconds), fraction | 0));
+    end;
+  end while;
+  if (in-time? & last-rank <= 1)
+    fail("nothing follows \"T\"");
+  end;
+  if (last-rank == 0)
+    fail("there are no components");
+  end;
+  let nanos = if (negative?) ga/-(0, total) else total end;
+  if (nanos < $minimum-integer | nanos > $maximum-integer)
+    fail("too large for a <duration>");
+  end;
+  make(<duration>, nanoseconds: as(<integer>, nanos))
+end method;

@@ -64,7 +64,8 @@ The library API can be logically separated into several parts:
 * Accessors - primarily `time-components` to break a time down into year,
   month, day, hour, etc.
 
-* Conversions - for converting times and durations to and from strings,
+* Conversions - for converting times and durations to and from strings (durations
+  also in ISO 8601 form, such as "PT1H30M"),
   composing/decomposing them from/into their parts, or converting to a
   different zone. `compose-time`, `time-components`, `format-time`,
   `parse-time`, ....
