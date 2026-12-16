@@ -88,6 +88,7 @@ define module time
 
     // Zones
     <zone>,
+    <fixed-zone>,               // make(<fixed-zone>, offset-seconds: 19800)
     zone-abbreviation,
     zone-daylight-savings?,
     zone-name,
@@ -140,7 +141,6 @@ define module %time
     find-zone-from-etc-timezone,
     find-zone-from-etc-sysconfig-clock,
     find-zone-from-etc-localtime,
-    <fixed-zone>,
     <aware-zone>,
     <subzone>,
     subzones,

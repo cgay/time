@@ -219,3 +219,26 @@ define test test-find-zone-from-etc-localtime ()
   assert-false(find-zone-from-etc-localtime(root));
   assert-false(find-zone-from-etc-localtime("/no/such/directory/"));
 end test;
+
+define test test-make-fixed-zone ()
+  let india = make(<fixed-zone>, offset-seconds: 5 * 60 * 60 + 30 * 60);
+  assert-equal("+05:30", zone-name(india));
+  assert-equal("+05:30", zone-abbreviation(india));
+  assert-equal("+05:30", zone-offset-string(india));
+  assert-equal(19800, zone-offset-seconds(india));
+  assert-false(zone-daylight-savings?(india));
+  let named = make(<fixed-zone>, offset-seconds: -5 * 60 * 60,
+                   name: "Peru", abbreviation: "PET");
+  assert-equal("Peru", zone-name(named));
+  assert-equal("PET", zone-abbreviation(named));
+  assert-equal("-00:25:21", zone-name(make(<fixed-zone>, offset-seconds: -1521)));
+  assert-equal("1970-01-01T05:30:00.0+05:30",
+               with-output-to-string (s)
+                 format-time(s, $rfc3339, $epoch, zone: india)
+               end);
+  assert-equal($epoch, compose-time(1970, $january, 1, 5, 30, 0, 0, zone: india));
+  let fmt = make(<time-format>, string: "{yyyy}-{mm}-{dd} {HH}:{MM}");
+  assert-equal($epoch, parse-time("1970-01-01 05:30", format: fmt, zone: india));
+  assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: 26 * 60 * 60));
+  assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: -25 * 60 * 60));
+end test;

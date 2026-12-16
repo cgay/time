@@ -472,8 +472,8 @@ A zone says how local clocks differ from UTC. A *fixed* zone, such as
 :const:`$utc`, has one offset that never changes. An *aware* zone, such as those returned by
 :func:`find-zone`, has an offset, abbreviation, and daylight savings status that
 change over time, read from the system's time zone database (TZif files, RFC
-9636). There is currently no public way to make a zone with an arbitrary fixed
-offset.
+9636). To make a zone with any fixed offset see
+:class:`<fixed-zone>`.
 
 Offsets are in seconds **east** of UTC, so they are negative in the Americas.
 The functions below that take a ``time:`` argument answer for that instant; for
@@ -495,7 +495,32 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :keyword required name: An instance of :drm:`<string>`.
 
    A time zone. Get one from :func:`find-zone`, :func:`local-time-zone`, or
-   :const:`$utc`.
+   :const:`$utc`, or make a :class:`<fixed-zone>`.
+
+.. class:: <fixed-zone>
+
+   :superclasses: :class:`<zone>`
+
+   :keyword required offset-seconds: An instance of :drm:`<integer>`, the offset
+      from UTC in seconds, positive east of Greenwich. From -89,999 to 93,599
+      (more than -25 and less than +26 hours).
+   :keyword name: An instance of :drm:`<string>`, by default the offset in the
+      form "+05:30".
+   :keyword abbreviation: An instance of :drm:`<string>`, by default the name.
+
+   A zone whose offset from UTC never changes, with no daylight savings time. It
+   can be passed wherever a zone is accepted, such as to :func:`compose-time`,
+   :func:`time-components`, :func:`format-time`, and :func:`parse-time`, where
+   ``{zone}`` writes it as ``+hhmm``. An offset out of range signals
+   :class:`<time-error>`. Such a zone isn't added to those that
+   :func:`find-zone` knows.
+
+   .. code-block:: dylan
+
+      let india = make(<fixed-zone>, offset-seconds: 5 * 60 * 60 + 30 * 60);
+      zone-name(india)                           // => "+05:30"
+      format-time(*standard-output*, $rfc3339, $epoch, zone: india);
+      // 1970-01-01T05:30:00.0+05:30
 
 .. constant:: $utc
 

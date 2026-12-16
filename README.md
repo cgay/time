@@ -44,9 +44,10 @@ The `time` library exports a single module, `time` which exports these classes:
   precision.
 
 * `<zone>` - A time zone. Get one from `find-zone`, `local-time-zone`, or
-  `$utc`. There are two kinds, whose classes aren't exported: a fixed zone
-  (`<fixed-zone>`) always has the same offset from UTC, `$utc` being the primary
-  example, and an aware zone (`<aware-zone>`) may have different abbreviations
+  `$utc`. There are two kinds. A fixed zone (`<fixed-zone>`) always has the same
+  offset from UTC, `$utc` being the primary example; make one with, e.g.,
+  `make(<fixed-zone>, offset-seconds: 5 * 60 * 60)`. An aware zone, whose class
+  isn't exported, may have different abbreviations
   and offsets from UTC over time due to daylight savings time and governmental
   action. Aware zones use data from the system's time zone database.
 

@@ -81,12 +81,21 @@ define abstract class <zone> (<object>)
   constant slot zone-name :: <string>, required-init-keyword: name:;
 end class;
 
-// Fixed zones have a constant offset from UTC and constant abbreviation over
-// time.
+// A zone with a constant offset from UTC, given by `offset-seconds:` in seconds east of
+// UTC, which must be from $min-offset-seconds to $max-offset-seconds. `name:` defaults to
+// the offset in the form "+05:30" and `abbreviation:`, if not given, to the name.
 define class <fixed-zone> (<zone>)
   constant slot %offset-seconds :: <integer>, required-init-keyword: offset-seconds:;
   constant slot %abbreviation :: <string>? = #f, init-keyword: abbreviation:;
 end class;
+
+define method make
+    (class == <fixed-zone>, #rest args, #key offset-seconds, name)
+ => (zone :: <fixed-zone>)
+  apply(next-method, class,
+        name: name | (offset-seconds & offset-to-string(offset-seconds)),
+        args)
+end method;
 
 define method initialize (zone :: <fixed-zone>, #key offset-seconds :: <integer>)
   check-offset(offset-seconds);
@@ -95,7 +104,7 @@ end method;
 define method print-object (zone :: <fixed-zone>, stream :: <stream>) => ()
   printing-object(zone, stream)
     format(stream, "%= (%s) %s",
-           zone.zone-name, zone.%abbreviation, zone-offset-string(zone));
+           zone.zone-name, zone-abbreviation(zone), zone-offset-string(zone));
   end;
 end method;
 
