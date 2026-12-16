@@ -58,7 +58,7 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    The class of the errors that this library signals about times, durations,
    zones, and the strings that name them, including its subclasses for
    unreadable time zone files. Errors from other libraries are not converted to
-   it: for example, ``<duration>`` arithmetic that overflows signals an
+   it: for example, :class:`<duration>` arithmetic that overflows signals an
    arithmetic overflow error, and passing a zone file that can't be opened to
    :func:`load-tzif-file` signals a file system error.
 
@@ -953,7 +953,7 @@ The ``posix`` and ``right`` subdirectories are skipped.
    ":ss" if it isn't a whole number of minutes. UTC is "+00:00", not "Z".
 
    *time* picks the offset in effect when *zone* is an aware zone
-   (``<aware-zone>``). A fixed zone ignores it.
+   (:class:`<aware-zone>`). A fixed zone ignores it.
 
 .. generic-function:: zone-abbreviation
 
