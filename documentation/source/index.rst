@@ -753,7 +753,8 @@ Formatting and parsing
    ``{yyyy}-{mm}-{dd}T{HH}:{MM}:{SS}.{f}{offset:Z}``, as in
    "1970-01-01T00:00:00.0Z". This is RFC 3339 with as few fraction digits as
    possible, but note that when parsing with it the fraction is **required** and
-   "T" and "Z" must be upper case, both stricter than the RFC.
+   "T" and "Z" must be upper case, both stricter than the RFC. To read
+   timestamps more leniently call :func:`parse-time` without a format.
 
 .. constant:: $rfc3339-milliseconds
 
@@ -782,8 +783,8 @@ Formatting and parsing
    :signature: parse-time (input #key format zone) => (time)
 
    :parameter input: An instance of :drm:`<string>`.
-   :parameter #key format: A :class:`<time-format>`, by default
-      :const:`$rfc3339`.
+   :parameter #key format: A :class:`<time-format>`, or ``#f`` (the default) for
+      ISO 8601.
    :parameter #key zone: An instance of :class:`<zone>`, by default :const:`$utc`.
    :value time: An instance of :class:`<time>`.
 
@@ -791,6 +792,29 @@ Formatting and parsing
    :class:`<time-error>` if it doesn't, or if a component is out of range (such
    as February 30). Components that aren't in the format are those of
    1970-01-01T00:00:00.
+
+   **Without a format**, *input* is an ISO 8601 (RFC 3339) timestamp:
+
+   * ``yyyy-mm-dd``, a date, meaning the start of that day in *zone*; or
+   * ``yyyy-mm-ddTHH:MM`` followed by optional ``:SS``, after which may come a
+     fraction of one to nine digits after a "." or ",", and then a **required**
+     offset: "Z" or a sign, hours, and minutes, with or without a colon. "T" and
+     "Z" may be lower case.
+
+   So all of these are accepted:
+
+   .. code-block:: dylan
+
+      parse-time("2024-01-01")
+      parse-time("2024-01-01T00:00Z")
+      parse-time("2024-01-01T00:00:00Z")
+      parse-time("2024-01-01T05:30:00.123456789+05:30")
+
+   A time of day without an offset is rejected, as are a space in place of "T",
+   the forms without punctuation (``20240101``), and week and ordinal dates.
+
+   **With a format**, the rules below apply to its components. Passing
+   :const:`$rfc3339` explicitly therefore still requires a fraction.
 
    *zone* is only used when *input* doesn't specify a zone or offset. Local times
    that are skipped or repeated are treated as by :func:`compose-time`.

@@ -325,4 +325,35 @@ define test test-format-duration-extremes ()
   assert-no-errors(format-to-string("%=", min));
 end test;
 
+define test test-parse-time-iso8601-default ()
+  let midnight = compose-time(2024, $january, 1, 0, 0, 0, 0);
+  for (text in #["2024-01-01", "2024-01-01T00:00Z", "2024-01-01T00:00:00Z",
+                 "2024-01-01t00:00:00z", "2024-01-01T00:00:00.0Z",
+                 "2024-01-01T00:00:00,000Z", "2024-01-01T05:30:00+05:30",
+                 "2024-01-01T05:30+0530", "2023-12-31T19:00:00-05:00"])
+    assert-equal(midnight, parse-time(text), text);
+  end;
+  assert-equal(compose-time(2024, $january, 1, 12, 34, 56, 123_456),
+               parse-time("2024-01-01T12:34:56.123456789Z"));
+  assert-equal(compose-time(2024, $january, 1, 12, 34, 56, 500_000),
+               parse-time("2024-01-01T12:34:56.5Z"));
+  // A date is the start of the day in `zone`; an offset in the input overrides it.
+  let zone = make(<fixed-zone>, offset-seconds: 2 * 60 * 60);
+  assert-equal(compose-time(2023, $december, 31, 22, 0, 0, 0),
+               parse-time("2024-01-01", zone: zone));
+  assert-equal(midnight, parse-time("2024-01-01T00:00Z", zone: zone));
+  for (text in #["", "2024", "2024-01", "20240101", "2024-1-1", "2024-02-30",
+                 "2024-13-01", "2024-01-01T", "2024-01-01T00", "2024-01-01T00Z",
+                 "2024-01-01T00:00", "2024-01-01T00:00:00", "2024-01-01Z",
+                 "2024-01-01 00:00:00Z", "2024-01-01T24:00Z",
+                 "2024-01-01T00:00.5Z", "2024-01-01T00:00:00.Z",
+                 "2024-01-01T00:00:00.1234567890Z", "2024-01-01T00:00:00+05",
+                 "2024-01-01T00:00:00Z ", "2024-001", "2024-W01-1"])
+    assert-signals(<time-error>, parse-time(text), text);
+  end;
+  // An explicit format is as strict as before.
+  assert-signals(<time-error>,
+                 parse-time("2024-01-01T00:00:00Z", format: $rfc3339));
+end test;
+
 run-test-application();

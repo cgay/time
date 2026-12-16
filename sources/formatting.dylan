@@ -346,13 +346,16 @@ define table $zone-abbreviation-hours :: <string-table>
 // that aren't in the format default to the start of 1970. Signals <time-error> if the
 // input doesn't match or a component is out of range.
 //
+// Without a `format`, `input` is an ISO 8601 timestamp: "yyyy-mm-dd", optionally followed
+// by "T", "HH:MM", optional seconds and fraction, and a required "Z" or numeric offset.
+//
 // Fractional seconds may have up to nine digits but are truncated to microseconds.
 //
 // "{zone}" accepts one of the abbreviations in $zone-abbreviation-hours, a numeric
 // offset, or the name of a zone known to `find-zone`. The `zone` argument is only used
 // if `input` doesn't specify a zone or offset.
 define method parse-time
-    (input :: <string>, #key format :: <time-format> = $rfc3339, zone :: <zone> = $utc)
+    (input :: <string>, #key format :: false-or(<time-format>) = #f, zone :: <zone> = $utc)
  => (time :: <time>)
   let len :: <integer> = input.size;
   let pos :: <integer> = 0;
@@ -436,6 +439,30 @@ define method parse-time
         total
       end
     end,
+    method expect-string (string :: <string>) => ()
+      accept(string) | fail(format-to-string("%=", string));
+    end,
+    // The default when there is no format.
+    method parse-iso8601 () => ()
+      year := parse-fixed(4);
+      expect-string("-");
+      month := parse-fixed(2);
+      expect-string("-");
+      day := parse-fixed(2);
+      if (pos < len)
+        accept("t") | expect-string("T");
+        hour := parse-fixed(2);
+        expect-string(":");
+        minute := parse-fixed(2);
+        if (accept(":"))
+          second := parse-fixed(2);
+          if (accept(".") | accept(","))
+            parse-fraction(1, 9);
+          end;
+        end;
+        offset := if (accept("z")) 0 else parse-offset() end;
+      end;
+    end,
     method parse-zone () => ()
       if (pos < len & (input[pos] == '+' | input[pos] == '-'))
         offset := parse-offset();
@@ -458,61 +485,65 @@ define method parse-time
         end;
       end
     end;
-  for (item in format.time-format-parsed)
-    select (item by instance?)
-      <string> =>
-        accept(item) | fail(format-to-string("%=", item));
-      <pair> =>
-        select (find-key($time-format-map, curry(\==, item)) by \=)
-          "yyyy", "yoe" => year := parse-fixed(4);
-          "AD", "BC", "CE", "BCE" =>
-            // Longer names first, since "BC" is the start of "BCE".
-            bc? := case
-                     accept("BCE", ignore-case?: #t) => #t;
-                     accept("BC", ignore-case?: #t) => #t;
-                     accept("CE", ignore-case?: #t) => #f;
-                     accept("AD", ignore-case?: #t) => #f;
-                     otherwise => fail("an era");
-                   end;
-            era? := #t;
-          "yy" =>
-            // As POSIX strptime does: 69..99 are 19xx and 00..68 are 20xx.
-            let n = parse-fixed(2);
-            year := n + if (n < 69) 2000 else 1900 end;
-          "mm" => month := parse-fixed(2);
-          "mon" =>
-            month := month-number(parse-name($short-name-to-month, "a month"));
-          "month" =>
-            month := month-number(parse-name($name-to-month, "a month"));
-          "dd" => day := parse-fixed(2);
-          "HH" => hour := parse-fixed(2);
-          "hh" =>
-            hour := parse-fixed(2);
-            twelve-hour? := #t;
-          "am", "pm", "AM", "PM" =>
-            pm? := case
-                     accept("pm", ignore-case?: #t) => #t;
-                     accept("am", ignore-case?: #t) => #f;
-                     otherwise => fail("am or pm");
-                   end;
-          "MM" => minute := parse-fixed(2);
-          "SS" => second := parse-fixed(2);
-          "millis", "f3" => parse-fraction(3, 3);
-          "micros", "f6" => parse-fraction(6, 6);
-          "nanos" => parse-fraction(9, 9);
-          "f" => parse-fraction(1, 9);
-          "f1" => parse-fraction(1, 1);
-          "f2" => parse-fraction(2, 2);
-          "f4" => parse-fraction(4, 4);
-          "f5" => parse-fraction(5, 5);
-          "zone" => parse-zone();
-          "offset", "offset:", "offset:Z" => offset := parse-offset();
-          // The day of the week is implied by the date, so it is skipped.
-          "day" => parse-name($short-name-to-day, "a day of the week");
-          "weekday" => parse-name($name-to-day, "a day of the week");
-        end select;
-    end select;
-  end for;
+  if (~format)
+    parse-iso8601();
+  else
+    for (item in format.time-format-parsed)
+      select (item by instance?)
+        <string> =>
+          accept(item) | fail(format-to-string("%=", item));
+        <pair> =>
+          select (find-key($time-format-map, curry(\==, item)) by \=)
+            "yyyy", "yoe" => year := parse-fixed(4);
+            "AD", "BC", "CE", "BCE" =>
+              // Longer names first, since "BC" is the start of "BCE".
+              bc? := case
+                       accept("BCE", ignore-case?: #t) => #t;
+                       accept("BC", ignore-case?: #t) => #t;
+                       accept("CE", ignore-case?: #t) => #f;
+                       accept("AD", ignore-case?: #t) => #f;
+                       otherwise => fail("an era");
+                     end;
+              era? := #t;
+            "yy" =>
+              // As POSIX strptime does: 69..99 are 19xx and 00..68 are 20xx.
+              let n = parse-fixed(2);
+              year := n + if (n < 69) 2000 else 1900 end;
+            "mm" => month := parse-fixed(2);
+            "mon" =>
+              month := month-number(parse-name($short-name-to-month, "a month"));
+            "month" =>
+              month := month-number(parse-name($name-to-month, "a month"));
+            "dd" => day := parse-fixed(2);
+            "HH" => hour := parse-fixed(2);
+            "hh" =>
+              hour := parse-fixed(2);
+              twelve-hour? := #t;
+            "am", "pm", "AM", "PM" =>
+              pm? := case
+                       accept("pm", ignore-case?: #t) => #t;
+                       accept("am", ignore-case?: #t) => #f;
+                       otherwise => fail("am or pm");
+                     end;
+            "MM" => minute := parse-fixed(2);
+            "SS" => second := parse-fixed(2);
+            "millis", "f3" => parse-fraction(3, 3);
+            "micros", "f6" => parse-fraction(6, 6);
+            "nanos" => parse-fraction(9, 9);
+            "f" => parse-fraction(1, 9);
+            "f1" => parse-fraction(1, 1);
+            "f2" => parse-fraction(2, 2);
+            "f4" => parse-fraction(4, 4);
+            "f5" => parse-fraction(5, 5);
+            "zone" => parse-zone();
+            "offset", "offset:", "offset:Z" => offset := parse-offset();
+            // The day of the week is implied by the date, so it is skipped.
+            "day" => parse-name($short-name-to-day, "a day of the week");
+            "weekday" => parse-name($name-to-day, "a day of the week");
+          end select;
+      end select;
+    end for;
+  end if;
   if (pos < len)
     fail("the end of the input");
   end;
