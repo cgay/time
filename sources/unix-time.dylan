@@ -72,19 +72,90 @@ end function;
 // https://www.gnu.org/software/libc/manual/html_node/TZ-Variable.html
 // specifies a bunch of $TZ formats that we won't support because Python
 // doesn't either. I'm assuming they're obsolete.
+// $TZ may be a zone name or the absolute path of a TZif file, optionally preceded by a
+// colon. A colon with nothing after it means UTC. (os/environment-variable reports an
+// empty $TZ as unset.) Other forms, such as POSIX "EST5EDT,M3.2.0,M11.1.0" strings, are
+// only recognized if there is a zone with that name.
 define function find-zone-from-environment
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  let tz = os/environment-variable("TZ");
+  if (tz)
+    let name = if (~empty?(tz) & tz[0] == ':')
+                 copy-sequence(tz, start: 1)
+               else
+                 tz
+               end;
+    case
+      empty?(name)   => $utc;
+      name[0] == '/' => load-zone-file(name, name);
+      otherwise      => find-zone(name);
+    end
+  end
 end function;
 
+// Load the TZif file at `path`, or return #f if it doesn't exist or can't be loaded.
+define function load-zone-file
+    (name :: <string>, path :: <string>) => (zone :: <zone>?)
+  if (file-exists?(path))
+    block ()
+      load-tzif-file(name, as(<file-locator>, path))
+    exception (<error>)
+      #f
+    end
+  end
+end function;
+
+// Debian and its derivatives name the zone on the first line of /etc/timezone.
 define function find-zone-from-etc-timezone
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  block (return)
+    for (line in configuration-lines(concatenate(root-directory, "etc/timezone")))
+      return(find-zone(line));
+    end;
+  end
 end function;
 
+// The lines of the configuration file at `path`, without surrounding whitespace, blank
+// lines, or comments. Empty if there is no such file.
+define function configuration-lines
+    (path :: <string>) => (lines :: <sequence>)
+  if (file-exists?(path))
+    let text = with-open-file (stream = path)
+                 read-to-end(stream)
+               end;
+    choose(method (line)
+             ~empty?(line) & line[0] ~== '#'
+           end,
+           map(strip, split(text, '\n')))
+  else
+    #()
+  end
+end function;
+
+// Red Hat, SUSE, and Gentoo derivatives have had the zone name in a shell variable
+// assignment such as ZONE="America/New_York" in one of these files.
 define function find-zone-from-etc-sysconfig-clock
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  block (return)
+    for (file in #["etc/sysconfig/clock", "etc/conf.d/clock"])
+      for (line in configuration-lines(concatenate(root-directory, file)))
+        let parts = split(line, '=');
+        if (parts.size == 2
+              & member?(strip(parts[0]), #["ZONE", "TIMEZONE"], test: \=))
+          let value = strip(parts[1]);
+          // Remove the quotes, if any.
+          if (value.size >= 2 & (value[0] == '"' | value[0] == '\'')
+                & value.last == value[0])
+            value := copy-sequence(value, start: 1, end: value.size - 1);
+          end;
+          let zone = find-zone(value);
+          if (zone)
+            return(zone);
+          end;
+        end;
+      end;
+    end;
+  end
 end function;
 
 // systemd distributions use symlinks that include the zone name.
@@ -99,9 +170,11 @@ define function find-zone-from-systemd-link
   end
 end function;
 
+// The last resort: load /etc/localtime itself. There is no way to know the name of the
+// zone, so it is called "localtime".
 define function find-zone-from-etc-localtime
     (root-directory :: <string>) => (zone :: <zone>?)
-  // TODO
+  load-zone-file("localtime", concatenate(root-directory, "etc/localtime"))
 end function;
 
 

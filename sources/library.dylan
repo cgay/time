@@ -25,10 +25,16 @@ define module time
     // Time
     <time>,
     time-now,
-    time-components,            // => year, month, day, hour, minute, second, nanosecond
+    time-components,            // => year, month, day, hour, minute, second, microsecond
     $epoch,
     $minimum-time,
     $maximum-time,
+
+    time-microseconds,          // microseconds since $epoch
+
+    as-unix-time,
+    round-time,
+    truncate-time,
 
     format-time,
     $rfc3339,                   // minimum digits for fractional seconds
@@ -43,6 +49,7 @@ define module time
 
     // Days of the week
     <day>,
+    day-number,
     day-long-name,
     day-short-name,
     $monday, $tuesday, $wednesday, $thursday, $friday, $saturday, $sunday,
@@ -59,8 +66,12 @@ define module time
     // Conversions
     compose-time,               // make a <time> from its components
     time-components,            // break a <time> into its components
+    compose-duration,           // make a <duration> from its components
+    duration-components,        // break a <duration> into its components
     parse-time,                 // TODO: $iso-8601-format etc?
     parse-duration,
+    parse-iso8601-duration,     // "PT1H30M"
+    format-iso8601-duration,
     parse-day,                  // TODO: not sure about this
     format-time,
     format-duration,
@@ -79,8 +90,9 @@ define module time
 
     // Zones
     <zone>,
+    <fixed-zone>,               // make(<fixed-zone>, offset-seconds: 19800)
     zone-abbreviation,
-    zone-daylight-savings?,
+    daylight-savings?,
     zone-name,
     zone-offset-seconds,
     zone-offset-string,
@@ -106,7 +118,7 @@ define module %time
     import: { format, format-to-string };
   use format-out;
   use generic-arithmetic,
-    prefix: "ga/";
+    prefix: "ga-";
   use locators;
   use operating-system,
     prefix: "os/";
@@ -115,9 +127,10 @@ define module %time
   use standard-io,
     import: { *standard-output* };
   use streams,
-    import: { <byte>, <stream>, read-to-end, write, write-element };
+    import: { <byte>, <stream>, read-to-end, with-output-to-string, write,
+              write-element };
   use strings,
-    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, whitespace? };
+    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, strip, whitespace? };
   use table-extensions,
     rename: { <case-insensitive-string-table> => <istring-table> };
   use threads,
@@ -125,9 +138,11 @@ define module %time
 
   // Exports for tests only.
   export
-    %days,
-    %nanoseconds,
-    <naive-zone>,
+    %microseconds,
+    find-zone-from-environment,
+    find-zone-from-etc-timezone,
+    find-zone-from-etc-sysconfig-clock,
+    find-zone-from-etc-localtime,
     <aware-zone>,
     <subzone>,
     subzones,

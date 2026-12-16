@@ -1,39 +1,37 @@
 Module: %time
 Synopsis: Time zones implementation
 
-// Returns the full name of the zone. Ex: "America/New York"
+// Returns the name of the zone, e.g. "America/New_York". Zone database names that link
+// to one file share a zone, which has only one of those names.
 define sealed generic zone-name (zone :: <zone>) => (name :: <string>);
 
-// Returns the local time zone, according to the operating system.
+// Returns the local time zone, according to the operating system. See `%local-time-zone`
+// for where it looks. The answer is cached after the first call.
 define generic local-time-zone () => (zone :: <zone>);
 
-// The UTC offset in seconds at time `time` in zone `zone`. For `<aware-zone>`
-// a time should be passed so the offset at that time may be determined. If
-// not provided, the current time is used instead.
+// The offset from UTC in seconds, positive east of Greenwich, including any daylight
+// savings adjustment, at `time` in `zone`.
 define sealed generic zone-offset-seconds
-    (zone :: <zone>, #key time) => (seconds :: <integer>);
+    (time :: <time>, zone :: <zone>) => (seconds :: <integer>);
 
-// Returns a string describing the offset in minutes from UTC for zone `zone`
-// at time `time`.  For example, "+00:00" or "Z" for UTC itself or "-04:00" for
-// a time in EDT.
-// TODO: what about seconds? Only include them when non-zero?
+// The offset of `zone` from UTC in the form "+hh:mm" or "-hh:mm", e.g., "+00:00" for UTC
+// or "-04:00" for New York in summer. Seconds are only included when the offset isn't a
+// whole number of minutes. `time` picks the offset in effect for an `<aware-zone>`; a
+// `<fixed-zone>` ignores it.
 define sealed generic zone-offset-string
-    (zone :: <zone>, #key time) => (offset :: <string>);
+    (time :: <time>, zone :: <zone>) => (offset :: <string>);
 
-// Returns the short name of `zone`. The abbreviation is symbolic if possible
-// (ex: "EDT", "UTC") and otherwise is the result of calling
-// zone-offset-string. For `<aware-zone>` a time should be provided since the
-// abbreviation may differ over time. If not provided, the current time is
-// used.
+// Returns the short name of `zone` at `time`, e.g. "EDT" or "UTC". For an `<aware-zone>`
+// it comes from the zone database (which uses forms like "+0330" for some zones). A
+// fixed zone ignores `time`, and returns its name if it has no abbreviation.
 define generic zone-abbreviation
-    (zone :: <zone>, #key time) => (abbrev :: <string>);
+    (time :: <time>, zone :: <zone>) => (abbrev :: <string>);
 
-// Returns true if the zone observes Daylight Savings Time at time `time`. For
-// `<naive-zone>` this is always false. For `<aware-zone>` a time should be
-// provided since the value may differ over time. If not provided, the current
-// time is used.
-define generic zone-daylight-savings?
-    (zone :: <zone>, #key time) => (dst? :: <boolean>);
+// Whether daylight savings time is in effect in `zone` at `time`; for a `<fixed-zone>`
+// this is always false. `time` is required since the value for an `<aware-zone>` differs
+// over time; pass `time-now()` to ask about the present.
+define generic daylight-savings?
+    (time :: <time>, zone :: <zone>) => (dst? :: <boolean>);
 
 
 // RFC 8536 (TZif) min and max tz offset values, in seconds.
@@ -50,7 +48,8 @@ end function;
 // A <subzone> represents the values for a timezone over a period of time
 // starting at subzone-start-time and ending when a newer <subzone> shadows it.
 define class <subzone> (<object>)
-  // This can probably just be a number of minutes or seconds. TODO
+  // A <time> is itself a single number of microseconds. The offset is a number of seconds
+  // since that is what TZif files have, and some old offsets aren't whole minutes.
   constant slot subzone-start-time :: <time>, required-init-keyword: start-time:;
   constant slot subzone-offset-seconds :: <integer>, required-init-keyword: offset-seconds:;
   constant slot subzone-abbrev :: <string>, required-init-keyword: abbrev:;
@@ -73,25 +72,36 @@ define method print-object (subzone :: <subzone>, stream :: <stream>) => ()
       doit());
 end method;
 
+// A time zone: how local clocks differ from UTC.
 define abstract class <zone> (<object>)
   constant slot zone-name :: <string>, required-init-keyword: name:;
 end class;
 
-// Naive zones have a constant offset from UTC and constant abbreviation over
-// time.
-define class <naive-zone> (<zone>)
+// A zone with a constant offset from UTC, given by `offset-seconds:` in seconds east of
+// UTC, which must be from $min-offset-seconds to $max-offset-seconds. `name:` defaults to
+// the offset in the form "+05:30" and `abbreviation:`, if not given, to the name.
+define class <fixed-zone> (<zone>)
   constant slot %offset-seconds :: <integer>, required-init-keyword: offset-seconds:;
-  constant slot %abbreviation :: <string>?, init-keyword: abbreviation:;
+  constant slot %abbreviation :: <string>? = #f, init-keyword: abbreviation:;
 end class;
 
-define method initialize (zone :: <naive-zone>, #key offset-seconds :: <integer>)
+define method make
+    (class == <fixed-zone>, #rest args, #key offset-seconds, name)
+ => (zone :: <fixed-zone>)
+  apply(next-method, class,
+        name: name | (offset-seconds & offset-to-string(offset-seconds)),
+        args)
+end method;
+
+define method initialize (zone :: <fixed-zone>, #key offset-seconds :: <integer>)
   check-offset(offset-seconds);
 end method;
 
-define method print-object (zone :: <naive-zone>, stream :: <stream>) => ()
+define method print-object (zone :: <fixed-zone>, stream :: <stream>) => ()
   printing-object(zone, stream)
+    let now = time-now();
     format(stream, "%= (%s) %s",
-           zone.zone-name, zone.%abbreviation, zone-offset-string(zone));
+           zone.zone-name, zone-abbreviation(now, zone), zone-offset-string(now, zone));
   end;
 end method;
 
@@ -139,6 +149,8 @@ define method print-object (zone :: <aware-zone>, stream :: <stream>) => ()
   end;
 end method;
 
+// Write a description of `zone` and its transitions to standard output, for tzifdump. Not
+// defined for fixed zones.
 define method dump-zone (zone :: <aware-zone>) => ()
   format-out("%s\n", zone);
   for (sub in zone.subzones using backward-iteration-protocol,
@@ -153,8 +165,9 @@ define method dump-zone (zone :: <aware-zone>) => ()
   end;
 end method;
 
-define constant $utc :: <naive-zone>
-  = make(<naive-zone>,
+// Coordinated Universal Time.
+define constant $utc :: <fixed-zone>
+  = make(<fixed-zone>,
          name: "Coordinated Universal Time",
          abbreviation: "UTC",
          offset-seconds: 0);
@@ -176,12 +189,10 @@ end method;
 // made on demand because the rule produces an unbounded number of them.
 define function rule-subzone
     (rule :: <posix-tz>, time :: <time>) => (_ :: <subzone>)
-  let (start-days, start-seconds, offset, abbrev, dst?)
-    = posix-tz-period(rule, time.%days, time.%nanoseconds);
+  let (start-micros, offset, abbrev, dst?)
+    = posix-tz-period(rule, time.%microseconds);
   make(<subzone>,
-       start-time: make(<time>,
-                        days: start-days,
-                        nanoseconds: start-seconds * $nanos/second),
+       start-time: make(<time>, microseconds: start-micros),
        offset-seconds: offset,
        abbrev: abbrev,
        dst?: dst?)
@@ -219,67 +230,52 @@ define function zone-subzone
 end function;
 
 define method zone-offset-seconds
-    (zone :: <naive-zone>, #key time) => (minutes :: <integer>)
+    (time :: <time>, zone :: <fixed-zone>) => (seconds :: <integer>)
   zone.%offset-seconds
 end method;
 
 define method zone-offset-seconds
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
- => (minutes :: <integer>)
+    (time :: <time>, zone :: <aware-zone>) => (seconds :: <integer>)
   subzone-offset-seconds(zone-subzone(zone, time))
 end method;
 
 define method zone-abbreviation
-    (zone :: <naive-zone>, #key time :: <time> = time-now())
- => (abbrev :: <string>)
+    (time :: <time>, zone :: <fixed-zone>) => (abbrev :: <string>)
   zone.%abbreviation | zone.zone-name
 end method;
 
 define method zone-abbreviation
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
- => (abbrev :: <string>)
+    (time :: <time>, zone :: <aware-zone>) => (abbrev :: <string>)
   subzone-abbrev(zone-subzone(zone, time))
 end method;
 
-define method zone-daylight-savings?
-    (zone :: <naive-zone>, #key time :: <time> = time-now())
- => (dst? :: <boolean>)
+define method daylight-savings?
+    (time :: <time>, zone :: <fixed-zone>)
+ => (dst? == #f)
   #f
 end method;
 
-define method zone-daylight-savings?
-    (zone :: <aware-zone>, #key time :: <time> = time-now())
+define method daylight-savings?
+    (time :: <time>, zone :: <aware-zone>)
  => (dst? :: <boolean>)
   subzone-dst?(zone-subzone(zone, time))
 end method;
 
+// `offset` is in seconds east of UTC.
 define /* inline */ function offset-to-string
     (offset :: <integer>) => (_ :: <string>)
   if (offset == 0)
     "+00:00"                    // frequent case? avoid allocation.
   else
-    let (hours, minutes) = floor/(abs(offset), 60.0);
-    concatenate(if (offset < 0) "-" else "+" end,
-                integer-to-string(as(<integer>, hours), size: 2),
-                ":",
-                integer-to-string(as(<integer>, minutes), size: 2))
+    with-output-to-string (stream)
+      format-zone-offset(stream, offset, colon?: #t, utc-name: #f)
+    end
   end
 end function;
 
-// Returns the zone offset string in the form "+hh:mm" or "-hh:mm" where 'hh'
-// and 'mm' are hours and minutes. The `time` parameter is ignored by this
-// method.
 define method zone-offset-string
-    (zone :: <naive-zone>, #key time) => (offset :: <string>)
-  offset-to-string(zone-offset-seconds(zone));
-end method;
-
-// Returns the zone offset string in the form "+hh:mm" or "-hh:mm" where 'hh'
-// and 'mm' are hours and minutes. If `time` is supplied then the offset at
-// that time is used, otherwise the offset at the current time is used.
-define method zone-offset-string
-    (zone :: <aware-zone>, #key time :: <time>?) => (offset :: <string>)
-  offset-to-string(zone-offset-seconds(zone, time: time | time-now()))
+    (time :: <time>, zone :: <zone>) => (offset :: <string>)
+  offset-to-string(zone-offset-seconds(time, zone))
 end method;
 
 
@@ -288,7 +284,8 @@ end method;
 // Maps zone names to <zone>s. Note that multiple names may map to the same zone.
 define variable *zones* :: <string-table> = make(<string-table>);
 
-// Find a time zone by name. The `zones` parameter is intended for use by tests.
+// Find a time zone by name, such as "Europe/Paris" (underscores may also be written as
+// spaces; case matters), or return #f. The `zones` parameter is intended for use by tests.
 define function find-zone (name :: <string>, #key zones) => (zone :: <zone>?)
   element(zones | *zones*, name, default: #f)
 end function;

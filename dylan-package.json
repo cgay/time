@@ -1,7 +1,7 @@
 {
     "name": "time",
-    "description": "Time, durations, and time zones",
-    "version": "0.1.1",
+    "description": "Time and duration operations",
+    "version": "0.2",
     "dependencies": [
         "strings@1.2"
     ],

@@ -19,8 +19,10 @@ define module time-test-suite
   use file-system;
   use format;
   use generic-arithmetic,
-    prefix: "ga/";
+    prefix: "ga-";
   use locators;
+  use operating-system,
+    prefix: "os/";
   use regular-expressions;
   use streams;
   use testworks;

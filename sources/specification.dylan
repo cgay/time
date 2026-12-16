@@ -11,10 +11,18 @@ define interface-specification-suite time-specification-suite ()
       (<time>, #"key", #"zone")
    => (<integer>, <month>, <integer>, <integer>, <integer>, <integer>, <integer>, <day>);
   constant $epoch :: <time>;
+  sealed generic function as-unix-time (<time>) => (<integer>, <integer>);
+  sealed generic function round-time (<time>, <duration>) => (<time>);
+  sealed generic function truncate-time (<time>, <duration>) => (<time>);
 
   // Durations
   sealed instantiable class <duration> (<object>);
   sealed generic function duration-nanoseconds (<duration>) => (<integer>);
+  sealed generic function compose-duration
+    (#"key", #"days", #"hours", #"minutes", #"seconds", #"nanoseconds")
+   => (<duration>);
+  sealed generic function duration-components
+    (<duration>) => (<integer>, <integer>, <integer>, <integer>, <integer>);
   constant $nanosecond :: <duration>;
   constant $microsecond :: <duration>;
   constant $millisecond :: <duration>;
@@ -24,6 +32,7 @@ define interface-specification-suite time-specification-suite ()
 
   // Days of the week
   sealed instantiable class <day> (<object>);
+  sealed generic function day-number (<day>) => (<integer>);
   sealed generic function day-long-name (<day>) => (<string>);
   sealed generic function day-short-name (<day>) => (<string>);
   constant $monday :: <day>;
@@ -82,14 +91,14 @@ define interface-specification-suite time-specification-suite ()
 
   // Zones
   sealed abstract class <zone> (<object>);
-  sealed instantiable class <naive-zone> (<zone>);
+  sealed instantiable class <fixed-zone> (<zone>);
   sealed instantiable class <aware-zone> (<zone>);
   sealed generic function local-time-zone () => (<zone>);
   sealed generic function zone-name (<zone>) => (<string>);
-  sealed generic function zone-abbreviation (<zone>) => (<string>);
-  sealed generic function zone-offset-seconds (<zone>) => (<integer>);
-  sealed generic function zone-offset-string (<zone>) => (<string>);
-  constant $utc :: <naive-zone>;
+  sealed generic function zone-abbreviation (<time>, <zone>) => (<string>);
+  sealed generic function zone-offset-seconds (<time>, <zone>) => (<integer>);
+  sealed generic function zone-offset-string (<time>, <zone>) => (<string>);
+  constant $utc :: <fixed-zone>;
 end interface-specification-suite;
 
 ignore(time-specification-suite);
@@ -100,6 +109,7 @@ ignore(time-specification-suite);
 define sideways method make-test-instance
     (class == <day>) => (day :: <day>)
   make(<day>,
+       number: 1,
        long-name: "Today",
        short-name: "2day")
 end method;
@@ -114,9 +124,9 @@ define sideways method make-test-instance
 end method;
 
 define sideways method make-test-instance
-    (class == <naive-zone>) => (zone :: <naive-zone>)
-  make(<naive-zone>,
-       name: "make-test-instance(<naive-zone>)",
+    (class == <fixed-zone>) => (zone :: <fixed-zone>)
+  make(<fixed-zone>,
+       name: "make-test-instance(<fixed-zone>)",
        offset-seconds: -1);
 end method;
 
@@ -133,5 +143,5 @@ end method;
 
 define sideways method make-test-instance
     (class == <time>) => (time :: <time>)
-  make(<time>, days: 0, nanoseconds: 0)
+  make(<time>, microseconds: 0)
 end method;

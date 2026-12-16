@@ -329,25 +329,27 @@ define function tz-rule-date (rule :: <tz-rule>, year :: <integer>) => (days :: 
   end select
 end function;
 
-// Given the instant `days` days and `nanoseconds` nanoseconds after 1970-01-01T00:00:00Z
-// and a `tz` that has daylight savings time, find the period of time containing that
-// instant during which the offset and abbreviation are constant.
+// Given the instant `microseconds` microseconds after 1970-01-01T00:00:00Z and a `tz`
+// that has daylight savings time, find the period of time containing that instant during
+// which the offset and abbreviation are constant.
 //
 // Returns the start of that period, which is the last transition at or before the
-// instant, as `start-days` and `start-seconds` (seconds into that day, UTC), followed by
-// the offset (seconds east of UTC), abbreviation, and whether it is daylight savings time.
+// instant, in microseconds since the epoch, followed by the offset (seconds east of
+// UTC), abbreviation, and whether it is daylight savings time.
 define function posix-tz-period
-    (tz :: <posix-tz>, days :: <integer>, nanoseconds :: <integer>)
- => (start-days :: <integer>, start-seconds :: <integer>, offset :: <integer>,
-     abbrev :: <string>, dst? :: <boolean>)
+    (tz :: <posix-tz>, microseconds :: <integer>)
+ => (start-microseconds :: <integer>, offset :: <integer>, abbrev :: <string>,
+     dst? :: <boolean>)
   let start-rule :: <tz-rule> = tz.posix-tz-start-rule;
   let end-rule :: <tz-rule> = tz.posix-tz-end-rule;
 
   // The Gregorian calendar repeats exactly every 400 years (an "era"), including the days
   // of the week. Moving the instant into the first era after 1970 keeps all of the
   // arithmetic below small no matter how far in the future (or past) the instant is.
+  let (days, day-micros) = floor/(microseconds, $micros/day);
   let day-in-era = modulo(days, $days/era);
-  let instant = day-in-era * 86400 + floor/(nanoseconds, $nanos/second);
+  let (day-seconds, fraction) = floor/(day-micros, $micros/second);
+  let instant = day-in-era * 86400 + day-seconds;
   let (year, month, day-of-month) = civil-from-days(day-in-era);
   ignorable(month, day-of-month);
 
@@ -380,14 +382,15 @@ define function posix-tz-period
   let latest :: <integer>
     = best-time | posix-tz-error("no DST transition found for TZ string %=",
                                  tz.posix-tz-string);
-  let (start-day-in-era, start-seconds) = floor/(latest, 86400);
-  // Move the start back to the era of the original instant, as an offset (zero or
-  // negative) from `days`. Near $minimum-time the period began before the earliest
-  // representable day, so its start is clamped to $minimum-time.
-  let delta = start-day-in-era - day-in-era;
-  let clamp? = days < $minimum-integer - delta;
-  values(if (clamp?) $minimum-integer else days + delta end,
-         if (clamp?) 0 else start-seconds end,
+  // How far the start of the period is before the original instant. Near $minimum-time
+  // the period began before the earliest representable time, so its start is clamped to
+  // $minimum-time.
+  let back = (instant - latest) * $micros/second + fraction;
+  values(if (microseconds < $minimum-integer + back)
+           $minimum-integer
+         else
+           microseconds - back
+         end,
          if (best-dst?) tz.posix-tz-dst-offset else tz.posix-tz-std-offset end,
          if (best-dst?) tz.posix-tz-dst-abbrev else tz.posix-tz-std-abbrev end,
          best-dst?)
