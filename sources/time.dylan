@@ -7,6 +7,9 @@ Synopsis: Time and duration implementations (because they're somewhat intertwine
 // A <time> represents an instant in UTC time, to microsecond precision, between
 // $minimum-time and $maximum-time. Times are immutable. They can be compared with each
 // other, and have durations added to and subtracted from them.
+//
+// `make(<time>, microseconds: n)` returns the time `n` microseconds after the epoch, or
+// before it if `n` is negative. The keyword is required, and any <integer> is in range.
 define sealed primary class <time> (<object>)
   // Number of microseconds since the epoch, 1970-01-01T00:00:00Z. May be positive or
   // negative.
@@ -91,6 +94,9 @@ define sealed generic truncate-time (t :: <time>, d :: <duration>) => (t :: <tim
 //
 // Durations are immutable. They can be compared, added, subtracted, and multiplied and
 // divided by real numbers. See the methods on `*` and `/` for rounding and errors.
+//
+// `make(<duration>, nanoseconds: n)` returns a duration of `n` nanoseconds, zero if the
+// keyword is omitted.
 define class <duration> (<object>)
   constant slot duration-nanoseconds :: <integer> = 0,
     init-keyword: nanoseconds:;

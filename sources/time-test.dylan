@@ -546,3 +546,23 @@ define test test-divide-duration-by-float ()
   assert-signals(<time-error>, max / 0.5);
   assert-signals(<time-error>, $second / 1.0d-300);
 end test;
+
+define test test-make-time ()
+  local method text (us)
+          format-to-string("%s", make(<time>, microseconds: us))
+        end;
+  assert-equal("1970-01-01T00:00:00.0Z", text(0));
+  assert-equal("1970-01-01T00:00:01.5Z", text(1_500_000));
+  assert-equal("1969-12-31T23:59:59.999999Z", text(-1));
+  assert-equal($minimum-time, make(<time>, microseconds: $minimum-integer));
+  assert-equal($maximum-time, make(<time>, microseconds: $maximum-integer));
+  assert-signals(<error>, make(<time>));
+  assert-signals(<error>, make(<time>, microseconds: 1.0));
+end test;
+
+define test test-make-duration ()
+  assert-equal(0, duration-nanoseconds(make(<duration>)));
+  assert-equal($second * 1.5, make(<duration>, nanoseconds: 1_500_000_000));
+  assert-equal($second * -1, make(<duration>, nanoseconds: -1_000_000_000));
+  assert-signals(<error>, make(<duration>, nanoseconds: 1.0));
+end test;

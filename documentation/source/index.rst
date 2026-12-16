@@ -79,13 +79,37 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
    As in Unix time, leap seconds aren't counted: every day has 86,400 seconds.
 
    Times are immutable. Usually one is made with :func:`time-now`,
-   :func:`compose-time`, or :func:`parse-time` rather than with ``make``.
+   :func:`compose-time`, or :func:`parse-time` rather than with ``make``, which
+   is described next.
 
    Times can be compared, subtracted from one another, and have durations added
    to and subtracted from them; see :ref:`arithmetic`.
 
    Printing a time with ``format("%s", t)`` or ``print`` writes it in UTC in the
    :const:`$rfc3339` format.
+
+.. method:: make
+   :specializer: singleton(<time>)
+
+   :signature: make (class, #key microseconds) => (time)
+
+   :parameter class: The class :class:`<time>`.
+   :parameter #key microseconds: An instance of :drm:`<integer>`. Required.
+   :value time: An instance of :class:`<time>`.
+
+   The time *microseconds* after 1970-01-01T00:00:00Z, or before it if that is
+   negative. Every :drm:`<integer>` is in the range of :class:`<time>`; anything
+   else, such as a float, signals an error, as does omitting the keyword.
+
+   This is the inverse of :func:`time-microseconds`. To make a time from a date
+   and time of day use :func:`compose-time`, and to read one from a string use
+   :func:`parse-time`.
+
+   .. code-block:: dylan
+
+      make(<time>, microseconds: 0)           // 1970-01-01T00:00:00.0Z
+      make(<time>, microseconds: 1_500_000)   // 1970-01-01T00:00:01.5Z
+      make(<time>, microseconds: -1)          // 1969-12-31T23:59:59.999999Z
 
 .. constant:: $epoch
 
@@ -259,6 +283,27 @@ Durations
    :ref:`arithmetic`.
 
    Printing a duration writes the short form of :func:`format-duration`.
+
+.. method:: make
+   :specializer: singleton(<duration>)
+
+   :signature: make (class, #key nanoseconds) => (duration)
+
+   :parameter class: The class :class:`<duration>`.
+   :parameter #key nanoseconds: An instance of :drm:`<integer>`, by default 0.
+   :value duration: An instance of :class:`<duration>`.
+
+   A duration of *nanoseconds* nanoseconds, which may be negative. Anything but
+   an :drm:`<integer>` signals an error.
+
+   It is usually clearer to multiply one of the unit constants, which also
+   allows fractions:
+
+   .. code-block:: dylan
+
+      make(<duration>, nanoseconds: 1_500_000_000)  // 1s500ms
+      $second * 1.5                                 // the same
+      make(<duration>)                              // zero
 
 .. generic-function:: duration-nanoseconds
 
