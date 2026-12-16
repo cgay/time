@@ -763,10 +763,10 @@ define method parse-duration
         end
       end
     end method;
-  let first = skip-whitespace(start);
-  if (first < _end & s[first] == '-')
+  let bpos = skip-whitespace(start);
+  if (bpos < _end & s[bpos] == '-')
     negative? := #t;
-    index := first + 1;
+    index := bpos + 1;
   end;
   let begin-position = index;
   while (parse-one(index)) end;
