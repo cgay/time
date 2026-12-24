@@ -30,3 +30,23 @@ jobs:
 
       - name: Run time-test-suite
         run: _build/bin/time-test-suite
+
+  # GitHub has no FreeBSD runners, so run inside a FreeBSD VM.
+  build-and-test-freebsd:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test on FreeBSD
+        uses: vmactions/freebsd-vm@v1
+        with:
+          usesh: true
+          prepare: |
+            pkg install -y bash git gmake gcc boehm-gc curl
+          run: |
+            set -e
+            curl -fsSL -o /tmp/od.tar.bz2 https://github.com/dylan-lang/opendylan/releases/download/v2026.2.0/opendylan-2026.2-x86_64-freebsd.tar.bz2
+            mkdir -p /opt && tar -xjf /tmp/od.tar.bz2 -C /opt
+            export PATH=/opt/opendylan-2026.2/bin:$PATH
+            dylan update
+            dylan build time-test-suite
+            _build/bin/time-test-suite
