@@ -23,13 +23,10 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Download dependencies
-        run: dylan update
+        run: deft update
 
-      - name: Build time-test-suite
-        run: dylan build time-test-suite
-
-      - name: Run time-test-suite
-        run: _build/bin/time-test-suite
+      - name: Build and run time-test-suite
+        run: deft test time-test-suite
 
   # GitHub has no FreeBSD runners, so run inside a FreeBSD VM.
   build-and-test-freebsd:
@@ -47,6 +44,5 @@ jobs:
             curl -fsSL -o /tmp/od.tar.bz2 https://github.com/dylan-lang/opendylan/releases/download/v2026.2.0/opendylan-2026.2-x86_64-freebsd.tar.bz2
             mkdir -p /opt && tar -xjf /tmp/od.tar.bz2 -C /opt
             export PATH=/opt/opendylan-2026.2/bin:$PATH
-            dylan update
-            dylan build time-test-suite
-            _build/bin/time-test-suite
+            deft update
+            deft test time-test-suite
