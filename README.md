@@ -6,7 +6,7 @@
 *  No Windows support.
 *  No 32-bit support. (Is it necessary?)
 *  No leap second support.
-*  No monotonic clock support.
+*  Monotonic clock: `monotonic-nanoseconds()` and `<instant>`.
 
 This library is intended to be an improvement on the Open Dylan `date` library
 for several reasons:
@@ -39,12 +39,7 @@ Full documentation may be found at https://package.opendylan.org/time
 * Platform other than `x86_64-linux` and `x86_64-darwin`. Do we want to support
   32-bit?
 
-* Like Rust's time::Instant, uses monotonic clock: `define class <instant>
-  (<abstract-time>)` Is this needed?
-
 *  `<date>`, `<naive-date>`, `<time-of-day>`?
-
-*  Decide how/whether to deal with monotonic clocks here.
 
 *  Leap seconds.
    https://docs.rs/chrono/*/chrono/naive/struct.NaiveTime.html#leap-second-handling

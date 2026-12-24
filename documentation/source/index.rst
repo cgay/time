@@ -26,7 +26,7 @@ it has seen more use.
 * No Windows support.
 * No 32-bit support. (Is it necessary?)
 * No leap second support.
-* No monotonic clock support.
+* Monotonic clock via :func:`monotonic-nanoseconds` and :class:`<instant>`.
 
 See also: `open issues on GitHub <https://github.com/cgay/time/issues>`_
 
@@ -133,7 +133,46 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 
    The current time according to the system's realtime clock, truncated to
    microseconds. This clock can be set, so it may jump forward or backward;
-   don't rely on it to measure elapsed time. The library has no monotonic clock.
+   don't rely on it to measure elapsed time. Use :func:`monotonic-nanoseconds` or
+   :func:`instant-now` for that.
+
+Monotonic Clock
+===============
+
+These use the operating system's ``CLOCK_MONOTONIC``. The clock never goes backwards and
+is unaffected by changes to the system clock, so use it, rather than :func:`time-now`, to
+measure elapsed time. Its values are only meaningful relative to one another, within one
+boot of one machine. Supported on x86_64 and aarch64 Linux and macOS, and x86_64 FreeBSD.
+
+.. function:: monotonic-nanoseconds
+
+   :signature: monotonic-nanoseconds () => (nanoseconds)
+
+   :value nanoseconds: An instance of :drm:`<integer>`.
+
+   The number of nanoseconds since an arbitrary fixed point in the past. This is cheap
+   to call: it makes a single C call and allocates nothing.
+
+.. class:: <instant>
+   :sealed:
+
+   A reading of the monotonic clock. Instants can be compared with ``=`` and ``<``, which
+   return :drm:`#t` or :drm:`#f`, and subtracting two instants gives a
+   :class:`<duration>`. They can't be converted to calendar times.
+
+   :slot instant-nanoseconds: The :func:`monotonic-nanoseconds` value of the instant.
+
+.. function:: instant-now
+
+   :signature: instant-now () => (i)
+
+   :value i: An instance of :class:`<instant>`.
+
+   The current instant. Example::
+
+      let start = instant-now();
+      do-work();
+      let elapsed = instant-now() - start;   // a <duration>
 
 .. generic-function:: compose-time
 

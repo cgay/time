@@ -671,6 +671,62 @@ define method time-now () => (t :: <time>)
 end method;
 
 
+// --- Monotonic clock ---
+
+// Returns the number of nanoseconds since an arbitrary fixed point (typically system
+// boot), measured by the operating system's monotonic clock (CLOCK_MONOTONIC). The value
+// never decreases and is not affected by changes to the system clock, so it is the right
+// thing to use to measure elapsed time. It means nothing across reboots or machines.
+//
+// This is cheap: it makes one C call and allocates nothing.
+define sealed generic monotonic-nanoseconds () => (nanoseconds :: <integer>);
+
+define method monotonic-nanoseconds () => (nanoseconds :: <integer>)
+  let ns = c-monotonic-nanoseconds();
+  if (ns < 0)
+    time-error("Unable to read the monotonic clock.");
+  end;
+  ns
+end method;
+
+// An <instant> is a reading of the monotonic clock. Instants can't be converted to
+// calendar times; they only exist to be compared and subtracted from each other,
+// which gives a <duration>. Like Rust's std::time::Instant.
+define class <instant> (<object>)
+  constant slot instant-nanoseconds :: <integer>,
+    required-init-keyword: nanoseconds:;
+end class;
+
+define sealed domain make (singleton(<instant>));
+define sealed domain initialize (<instant>);
+
+define sealed generic instant-nanoseconds (i :: <instant>) => (nanoseconds :: <integer>);
+
+// The current instant.
+define sealed generic instant-now () => (i :: <instant>);
+
+define method instant-now () => (i :: <instant>)
+  make(<instant>, nanoseconds: monotonic-nanoseconds())
+end method;
+
+define sealed domain \- (<instant>, <instant>);
+define sealed domain \= (<instant>, <instant>);
+define sealed domain \< (<instant>, <instant>);
+
+// The time elapsed from `i2` to `i1`. Negative if `i1` is earlier.
+define method \- (i1 :: <instant>, i2 :: <instant>) => (d :: <duration>)
+  make(<duration>, nanoseconds: i1.instant-nanoseconds - i2.instant-nanoseconds)
+end method;
+
+define method \= (i1 :: <instant>, i2 :: <instant>) => (equal? :: <boolean>)
+  i1.instant-nanoseconds = i2.instant-nanoseconds
+end method;
+
+define method \< (i1 :: <instant>, i2 :: <instant>) => (less? :: <boolean>)
+  i1.instant-nanoseconds < i2.instant-nanoseconds
+end method;
+
+
 // --- Days of the week ---
 
 // day-number returns the ISO 8601 number of the day: Monday = 1 through Sunday = 7.

@@ -5,9 +5,11 @@ define c-function get-clock-realtime
   c-name: "c_get_clock_realtime";
 end;
 
-define c-function get-clock-monotonic-raw
-  result clock-id :: <c-int>;
-  c-name: "c_get_clock_monotonic_raw";
+// Nanoseconds since an arbitrary fixed point, from CLOCK_MONOTONIC. See
+// unix-portability.c.
+define c-function c-monotonic-nanoseconds
+  result nanoseconds :: <c-long>;
+  c-name: "c_monotonic_nanoseconds";
 end;
 
 define constant <c-time-t> = <c-long>;
@@ -57,8 +59,7 @@ define c-function c-gmtime
 end;
 
 // for now
-ignore(get-clock-monotonic-raw,
-       tm-mday, tm-min, tm-isdst, tm-mon, tm-year,
+ignore(tm-mday, tm-min, tm-isdst, tm-mon, tm-year,
        tm-wday, tm-yday, tm-sec, tm-hour, tm-gmtoff, tm-zone,
        c-gmtime);
 
