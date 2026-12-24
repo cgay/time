@@ -248,3 +248,12 @@ define test test-make-fixed-zone ()
   assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: 26 * 60 * 60));
   assert-signals(<time-error>, make(<fixed-zone>, offset-seconds: -25 * 60 * 60));
 end test;
+
+define test test-zone-name-from-path ()
+  for (item in #[#["/usr/share/zoneinfo/America/New_York", "America/New_York"],
+                 #["/private/var/db/timezone/tz/2024a.1.0/zoneinfo/Europe/Paris", "Europe/Paris"],
+                 #["/usr/share/zoneinfo/posix/UTC", "UTC"],
+                 #["/tmp/foo", #f]])
+    assert-equal(item[1], zone-name-from-path(item[0]), item[0]);
+  end;
+end test;

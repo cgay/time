@@ -143,6 +143,7 @@ define module %time
     find-zone-from-etc-timezone,
     find-zone-from-etc-sysconfig-clock,
     find-zone-from-etc-localtime,
+    zone-name-from-path,
     <aware-zone>,
     <subzone>,
     subzones,
