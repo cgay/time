@@ -829,6 +829,13 @@ end test;
 
 // --- Parsing TZ strings ---
 
+// FreeBSD's "Factory" zone uses a sentence, with spaces, as its abbreviation.
+define test test-parse-posix-tz-liberal-quoted-abbreviation ()
+  let tz = parse-posix-tz("<Local time zone must be set--use tzsetup>0");
+  assert-equal("Local time zone must be set--use tzsetup", tz.posix-tz-std-abbrev);
+  assert-equal(0, tz.posix-tz-std-offset);
+end test;
+
 define test test-parse-posix-tz-standard-time-only ()
   let tz = parse-posix-tz("HST10");
   assert-equal("HST10", tz.posix-tz-string);
@@ -973,7 +980,6 @@ define test test-parse-posix-tz-errors ()
                    "EST5ED",
                    "<EST5",         // unterminated quote
                    "<>5",
-                   "<E!T>5",
                    "<EST>",
                    "EST5<EDT",
                    "EST5EDT4EDT",

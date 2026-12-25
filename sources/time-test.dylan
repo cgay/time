@@ -622,3 +622,41 @@ define test test-duration-components ()
                                      seconds: seconds, nanoseconds: nanos));
   end;
 end test;
+
+
+define test test-monotonic-nanoseconds-never-decreases ()
+  let previous = monotonic-nanoseconds();
+  assert-true(instance?(previous, <integer>));
+  for (i from 0 below 100_000)
+    let current = monotonic-nanoseconds();
+    assert-true(current >= previous,
+                format-to-string("clock went backwards: %d then %d", previous, current));
+    previous := current;
+  end;
+end test;
+
+define test test-monotonic-nanoseconds-advances-during-sleep ()
+  let start = monotonic-nanoseconds();
+  sleep(0.05);
+  let elapsed = monotonic-nanoseconds() - start;
+  // Allow a little slop; the clock should advance by about 50ms.
+  assert-true(elapsed >= 45_000_000,
+              format-to-string("only %d ns elapsed during a 50ms sleep", elapsed));
+  // And not absurdly more (loose, to avoid flakiness on loaded CI machines).
+  assert-true(elapsed < 5_000_000_000,
+              format-to-string("%d ns elapsed during a 50ms sleep", elapsed));
+end test;
+
+define test test-instant ()
+  let i1 = instant-now();
+  sleep(0.02);
+  let i2 = instant-now();
+  assert-true(i1 < i2);
+  assert-false(i2 < i1);
+  assert-true(i1 = i1);
+  let d = i2 - i1;
+  assert-true(instance?(d, <duration>));
+  assert-true(d.duration-nanoseconds >= 18_000_000);
+  assert-true(i1 - i2 < $nanosecond);
+  assert-equal(0, (i1 - i1).duration-nanoseconds);
+end test;

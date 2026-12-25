@@ -5,9 +5,11 @@ define c-function get-clock-realtime
   c-name: "c_get_clock_realtime";
 end;
 
-define c-function get-clock-monotonic-raw
-  result clock-id :: <c-int>;
-  c-name: "c_get_clock_monotonic_raw";
+// Nanoseconds since an arbitrary fixed point, from CLOCK_MONOTONIC. See
+// unix-portability.c.
+define c-function c-monotonic-nanoseconds
+  result nanoseconds :: <c-long>;
+  c-name: "c_monotonic_nanoseconds";
 end;
 
 define constant <c-time-t> = <c-long>;
@@ -39,19 +41,26 @@ define c-struct <tm>
   constant slot tm-wday :: <c-int>;
   constant slot tm-yday :: <c-int>;
   constant slot tm-isdst :: <c-int>;
+  // These two fields follow tm_isdst on glibc, musl, macOS, and FreeBSD (all LP64 here),
+  // and gmtime_r writes them, so they must be part of the struct or the C library will
+  // write past the end of a <tm> allocated by Dylan. The C compiler's alignment padding
+  // between tm_isdst and tm_gmtoff is matched by c-struct's natural alignment.
+  constant slot tm-gmtoff :: <c-long>;
+  constant slot tm-zone :: <c-void*>;
   pointer-type-name: <tm*>;
 end;
 
+// Calls gmtime_r(time, parts) via a shim (see unix-portability.c).
 define c-function c-gmtime
   parameter time :: <c-time-t*>;
+  parameter parts :: <tm*>;
   result tm :: <tm*>;
-  c-name: "gmtime_r";
+  c-name: "c_gmtime_r";
 end;
 
 // for now
-ignore(get-clock-monotonic-raw,
-       tm-mday, tm-min, tm-isdst, tm-mon, tm-year,
-       tm-wday, tm-yday, tm-sec, tm-hour,
+ignore(tm-mday, tm-min, tm-isdst, tm-mon, tm-year,
+       tm-wday, tm-yday, tm-sec, tm-hour, tm-gmtoff, tm-zone,
        c-gmtime);
 
 
@@ -164,9 +173,39 @@ define function find-zone-from-systemd-link
     (root-directory :: <string>) => (zone :: <zone>?)
   let filename = concatenate(root-directory, "etc/localtime");
   if (file-exists?(filename))
-    let real-path = resolve-locator(as(<file-locator>, filename));
-    let tzname = locator-base(real-path);
-    find-zone(tzname)
+    let real-path = as(<string>, resolve-locator(as(<file-locator>, filename)));
+    let tzname = zone-name-from-path(real-path);
+    tzname & find-zone(tzname)
+  end
+end function;
+
+// Given the resolved path of a zone file, return the zone name, which is the part of the
+// path after the last "zoneinfo/" component. The name may contain slashes
+// ("America/New_York"), so the base name of the file isn't enough. This works for
+// /usr/share/zoneinfo/X on Linux and FreeBSD, and for macOS where the link points to
+// something like /private/var/db/timezone/tz/2024a.1.0/zoneinfo/X. Return #f if the path
+// has no "zoneinfo/" component.
+define function zone-name-from-path
+    (path :: <string>) => (name :: <string>?)
+  let marker = "zoneinfo/";
+  let start = #f;
+  for (i from path.size - marker.size to 0 by -1,
+       until: start)
+    if (i == 0 | path[i - 1] == '/')
+      if (copy-sequence(path, start: i, end: i + marker.size) = marker)
+        start := i + marker.size;
+      end;
+    end;
+  end;
+  if (start & start < path.size)
+    let name = copy-sequence(path, start: start);
+    // Zones under "posix/" and "right/" are the same zones, minus the prefix.
+    for (prefix in #["posix/", "right/"])
+      if (name.size > prefix.size & copy-sequence(name, end: prefix.size) = prefix)
+        name := copy-sequence(name, start: prefix.size);
+      end;
+    end;
+    name
   end
 end function;
 
@@ -190,6 +229,8 @@ define function zoneinfo-candidate-directories
         "/etc/zoneinfo"];
     #"darwin" =>
       #["/usr/share/zoneinfo.default", "/var/db/timezone/zoneinfo", "/usr/share/zoneinfo"];
+    #"freebsd" =>
+      #["/usr/share/zoneinfo"];
     otherwise =>
       time-error("The time library does not yet support the %= operating system.",
                  os/$os-name);

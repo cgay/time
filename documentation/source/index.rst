@@ -26,7 +26,7 @@ it has seen more use.
 * No Windows support.
 * No 32-bit support. (Is it necessary?)
 * No leap second support.
-* No monotonic clock support.
+* Monotonic clock via :func:`monotonic-nanoseconds` and :class:`<instant>`.
 
 See also: `open issues on GitHub <https://github.com/cgay/time/issues>`_
 
@@ -133,7 +133,46 @@ introduction, with years numbered as in ISO 8601 (the year before 1 is 0).
 
    The current time according to the system's realtime clock, truncated to
    microseconds. This clock can be set, so it may jump forward or backward;
-   don't rely on it to measure elapsed time. The library has no monotonic clock.
+   don't rely on it to measure elapsed time. Use :func:`monotonic-nanoseconds` or
+   :func:`instant-now` for that.
+
+Monotonic Clock
+===============
+
+These use the operating system's ``CLOCK_MONOTONIC``. The clock never goes backwards and
+is unaffected by changes to the system clock, so use it, rather than :func:`time-now`, to
+measure elapsed time. Its values are only meaningful relative to one another, within one
+boot of one machine. Supported on x86_64 and aarch64 Linux and macOS, and x86_64 FreeBSD.
+
+.. function:: monotonic-nanoseconds
+
+   :signature: monotonic-nanoseconds () => (nanoseconds)
+
+   :value nanoseconds: An instance of :drm:`<integer>`.
+
+   The number of nanoseconds since an arbitrary fixed point in the past. This is cheap
+   to call: it makes a single C call and allocates nothing.
+
+.. class:: <instant>
+   :sealed:
+
+   A reading of the monotonic clock. Instants can be compared with ``=`` and ``<``, which
+   return :drm:`#t` or :drm:`#f`, and subtracting two instants gives a
+   :class:`<duration>`. They can't be converted to calendar times.
+
+   :slot instant-nanoseconds: The :func:`monotonic-nanoseconds` value of the instant.
+
+.. function:: instant-now
+
+   :signature: instant-now () => (i)
+
+   :value i: An instance of :class:`<instant>`.
+
+   The current instant. Example::
+
+      let start = instant-now();
+      do-work();
+      let elapsed = instant-now() - start;   // a <duration>
 
 .. generic-function:: compose-time
 
@@ -809,7 +848,8 @@ Time zones
 ----------
 
 A zone says how local clocks differ from UTC. A *fixed* zone, such as
-:const:`$utc`, has one offset that never changes. An *aware* zone, such as those returned by
+:const:`$utc`, has one offset that never changes. An *aware* zone
+(:class:`<aware-zone>`), such as those returned by
 :func:`find-zone`, has an offset, abbreviation, and daylight savings status that
 change over time, read from the system's time zone database (TZif files, RFC
 9636). To make a zone with any fixed offset see
@@ -835,7 +875,8 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :keyword required name: An instance of :drm:`<string>`.
 
    A time zone. Get one from :func:`find-zone`, :func:`local-time-zone`, or
-   :const:`$utc`, or make a :class:`<fixed-zone>`.
+   :const:`$utc`, or make a :class:`<fixed-zone>`. Every zone is either a
+   :class:`<fixed-zone>` or an :class:`<aware-zone>`.
 
 .. class:: <fixed-zone>
 
@@ -861,6 +902,77 @@ The ``posix`` and ``right`` subdirectories are skipped.
       zone-name(india)                           // => "+05:30"
       format-time(*standard-output*, $rfc3339, $epoch, zone: india);
       // 1970-01-01T05:30:00.0+05:30
+
+.. class:: <aware-zone>
+
+   :superclasses: :class:`<zone>`
+
+   A zone whose offset from UTC, abbreviation, and daylight savings status change
+   over time, as described by a TZif file. Where a :class:`<fixed-zone>` ignores
+   the time it is asked about, an aware zone answers for that instant.
+
+   This class is **not exported** from the ``time`` module, so code using the
+   library can't name it, for example in a type declaration or a method
+   specializer. Declare such values as :class:`<zone>`; all of the functions on
+   zones accept them. To tell the two kinds apart, test for a
+   :class:`<fixed-zone>`:
+
+   .. code-block:: dylan
+
+      let zone :: <zone> = find-zone("America/New_York");
+      instance?(zone, <fixed-zone>)  // => #f, so it is an aware zone
+
+   Instances aren't made with :drm:`make`. They come from:
+
+   * :func:`find-zone`, for the zones in the system's database, including the one
+     named "UTC" (which is not the same object as :const:`$utc`).
+   * :func:`load-tzif-file`, for any TZif file.
+   * :func:`local-time-zone`, which returns an aware zone unless the settings
+     call for :const:`$utc` or none can be determined, when it returns
+     :const:`$utc`.
+
+   **Name.** :func:`zone-name` is the path of the zone's file relative to the
+   zoneinfo directory, or the name given to :func:`load-tzif-file`. Names that
+   link to one file share one zone object, which has only one of those names, so
+   it may differ from the name you passed to :func:`find-zone`. (Where the
+   database has a ``localtime`` link, the system's own zone may be named
+   "localtime".)
+   :func:`format-time` writes the name for ``{zone}``, and printing the zone
+   shows the name and the number of periods it has.
+
+   **Changes over time.** A TZif file lists *transitions*, the instants at which
+   the zone changed, and may end with a rule for the time after the last one,
+   usually the current daylight savings rule.
+   :func:`zone-offset-seconds`, :func:`zone-offset-string`,
+   :func:`zone-abbreviation`, and :func:`daylight-savings?` all take a time and
+   the zone, and answer for the period containing that time:
+
+   * before the first transition, from the oldest information in the file;
+   * between transitions, from the latest transition at or before the time;
+   * from the last transition on, from the rule if it describes daylight savings
+     time, and otherwise from the last transition, indefinitely.
+
+   :func:`daylight-savings?` reports what the database records for the period.
+
+   **Local times.** :func:`compose-time` and :func:`parse-time` convert a local
+   date and time in the zone to an instant, and a change of offset makes some
+   local times not occur and others occur twice; see :func:`compose-time` for
+   how those are resolved.
+
+   **Range.** A transition in the file that is earlier than
+   :const:`$minimum-time` is treated as being in effect from
+   :const:`$minimum-time`. One later than :const:`$maximum-time` is ignored, and
+   then so is the rule. A file whose offsets are out of the range allowed for a
+   :class:`<fixed-zone>` is rejected with a :class:`<time-error>`.
+
+   .. code-block:: dylan
+
+      let new-york = find-zone("America/New_York");
+      let july = compose-time(2024, $july, 1, 0, 0, 0, 0);
+      zone-offset-seconds(july, new-york)  // => -14400
+      zone-offset-string(july, new-york)   // => "-04:00"
+      zone-abbreviation(july, new-york)    // => "EDT"
+      daylight-savings?(july, new-york)    // => #t
 
 .. constant:: $utc
 
@@ -994,7 +1106,7 @@ The next two functions exist mainly for the ``tzifdump`` program.
 
    :parameter name: An instance of :drm:`<string>`, the name to give the zone.
    :parameter file: An instance of ``<file-locator>``.
-   :value zone: An aware :class:`<zone>`.
+   :value zone: An instance of :class:`<aware-zone>`.
 
    Reads the TZif file *file*. Signals :class:`<time-error>` if it isn't a valid
    TZif file, and a file system error if it can't be read. The zone is not added
@@ -1010,7 +1122,7 @@ The next two functions exist mainly for the ``tzifdump`` program.
 
    :signature: dump-zone (zone) => ()
 
-   :parameter zone: An aware :class:`<zone>`.
+   :parameter zone: An instance of :class:`<aware-zone>`.
 
    Writes a description of *zone* to standard output: its name, then its
    transitions from oldest to newest (start time, abbreviation, offset in

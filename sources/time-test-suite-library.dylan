@@ -25,6 +25,8 @@ define module time-test-suite
     prefix: "os/";
   use regular-expressions;
   use streams;
+  use threads,
+    import: { sleep };
   use testworks;
   use time;
   use %time;

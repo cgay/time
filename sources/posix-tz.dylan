@@ -121,7 +121,9 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
     end,
 
     // Either an alphabetic name of at least three characters or a name in angle
-    // brackets, which may also contain digits, '+' and '-'.
+    // brackets. POSIX limits the latter to alphanumerics, '+' and '-', but real tzdata is
+    // more liberal (FreeBSD's "Factory" zone has a whole sentence with spaces), so accept
+    // anything except '>'.
     method parse-name () => (name :: <string>)
       if (accept('<'))
         let start = pos;
@@ -134,11 +136,6 @@ define function parse-posix-tz (string :: <string>) => (tz :: <posix-tz>)
         end;
         if (empty?(name))
           fail("empty zone abbreviation");
-        end;
-        for (c in name)
-          unless (tz-alpha?(c) | tz-digit?(c) | c == '+' | c == '-')
-            fail(format-to-string("invalid character %= in zone abbreviation", c));
-          end;
         end;
         name
       else

@@ -47,6 +47,12 @@ define module time
     $nanosecond, $microsecond, $millisecond, $second, $minute, $hour, $day, $week,
     format-duration,
 
+    // Monotonic clock
+    monotonic-nanoseconds,
+    <instant>,
+    instant-now,
+    instant-nanoseconds,
+
     // Days of the week
     <day>,
     day-number,
@@ -143,6 +149,7 @@ define module %time
     find-zone-from-etc-timezone,
     find-zone-from-etc-sysconfig-clock,
     find-zone-from-etc-localtime,
+    zone-name-from-path,
     <aware-zone>,
     <subzone>,
     subzones,

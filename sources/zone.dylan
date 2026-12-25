@@ -105,7 +105,10 @@ define method print-object (zone :: <fixed-zone>, stream :: <stream>) => ()
   end;
 end method;
 
-// Aware zones may have different offsets or abbreviations over time.
+// A zone whose offset, abbreviation, and daylight savings status may change over time, as
+// described by a TZif file. Instances are made by the TZif loader (see `load-tzif-file`
+// and `find-zone`). The class isn't exported from module `time`, so other code treats
+// these as <zone>s. A time before the first transition gets the oldest subzone.
 define class <aware-zone> (<zone>)
   // The events describing how this zone differed from UTC over different time
   // periods, ordered newest first because the common case is assumed to be
