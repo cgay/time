@@ -19,14 +19,15 @@ including full support for time zones and parsing/formatting of :class:`<time>` 
 Current Status
 ==============
 
-As of December 2026 this library is new and should be considered **beta** software until
-it has seen more use.
+As of December 2026 this library should be considered **beta** software until it
+has seen more use.
 
-* Only tested on Linux and macOS.
+* Tested on Linux, macOS, and FreeBSD. 64-bit only.
 * No Windows support.
-* No 32-bit support. (Is it necessary?)
-* No leap second support.
-* Monotonic clock via :func:`monotonic-nanoseconds` and :class:`<instant>`.
+* Leap seconds are not counted, as in Unix time.
+* Named time zones are loaded from the system's zoneinfo database when first
+  needed, so they are unavailable on systems without one, such as some minimal
+  containers.
 
 See also: `open issues on GitHub <https://github.com/cgay/time/issues>`_
 
