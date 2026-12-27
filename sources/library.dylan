@@ -136,7 +136,8 @@ define module %time
     import: { <byte>, <stream>, read-to-end, with-output-to-string, write,
               write-element };
   use strings,
-    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, strip, whitespace? };
+    import: { alphanumeric?, decimal-digit?, string-equal?, string-equal-ic?, starts-with?,
+              strip, whitespace? };
   use table-extensions,
     rename: { <case-insensitive-string-table> => <istring-table> };
   use threads,
@@ -172,6 +173,7 @@ define module %time
     bytes-to-int64,
     load-zone,
     load-all-zones,
+    load-named-zone,
     tzif-version,
     tzif-end-of-v1-data,
     tzif-end-of-v2-data,

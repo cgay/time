@@ -257,3 +257,50 @@ define test test-zone-name-from-path ()
     assert-equal(item[1], zone-name-from-path(item[0]), item[0]);
   end;
 end test;
+
+// Every name must give the same zone as loading the whole database does.
+define test test-find-zone-all-names ()
+  let zones = load-all-zones();
+  assert-true(zones.size > 100);
+  for (want keyed-by name in zones)
+    let zone = find-zone(name);
+    assert-true(zone, name);
+    if (zone)
+      assert-equal(want.subzones.size, zone.subzones.size, name);
+      let now = time-now();
+      assert-equal(zone-offset-seconds(now, want), zone-offset-seconds(now, zone), name);
+      assert-equal(zone, find-zone(zone.zone-name), name);
+    end;
+  end;
+end test;
+
+define test test-find-zone-same-zone ()
+  let zone = find-zone("America/New_York");
+  assert-true(zone);
+  assert-equal(zone, find-zone("America/New_York"));
+  assert-equal(zone, find-zone("America/New York"));
+end test;
+
+define test test-find-zone-not-found ()
+  for (name in #["", "/", "America", "America/", "/UTC", "UTC/", "America//New_York", "utc",
+                 "america/new_york", "Nowhere/Special", ".", "..", "./UTC", "America/../UTC",
+                 "../../../etc/localtime", "/etc/localtime", "posix/UTC", "right/UTC",
+                 "tzdata.zi", "UTC\0", "UTC/New_York"])
+    assert-false(find-zone(name), format-to-string("find-zone(%=) returns #f", name));
+  end;
+end test;
+
+// Without a database there are no zones, but that isn't an error.
+define test test-load-named-zone-empty-directory ()
+  let root = as(<directory-locator>, make-test-root("not-a-zone", "text"));
+  let files = make(<string-table>);
+  assert-false(load-named-zone(root, "UTC", files));
+  assert-false(load-named-zone(root, "not-a-zone", files));
+  assert-true(empty?(files));
+end test;
+
+define test test-load-named-zone-damaged-file ()
+  let root = as(<directory-locator>, make-test-root("Damaged", "TZif2"));
+  assert-signals(<time-error>, load-named-zone(root, "Damaged", make(<string-table>)),
+                 "a damaged file signals <time-error>");
+end test;

@@ -111,6 +111,70 @@ define method print-object (leap :: <leap-second>, stream :: <stream>) => ()
   end;
 end method;
 
+// These subdirectories of the zoneinfo directory duplicate the main tree (the latter with
+// leap seconds), so they are skipped. To use the leap-second zones, set TZDIR to the "right"
+// directory.
+define constant $skipped-zone-directories = #["posix", "right"];
+
+// Find the file for the zone called `name` in `root-directory`, or return #f. This looks for
+// each part of the name in the directory's listing, rather than try to open the file,
+// because that makes case matter on all file systems, and because a name such as
+// "../../../etc/passwd" can't get outside of `root-directory`.
+define function find-zone-file
+    (root-directory :: <directory-locator>, name :: <string>) => (file :: false-or(<file-locator>))
+  let parts = split(name, '/');
+  local
+    method find-type (directory, part)
+      block (return)
+        do-directory(method (_, filename, type)
+                       if (filename = part)
+                         return(type);
+                       end;
+                     end,
+                     directory);
+        #f
+      end
+    end,
+    method find-part (directory, index)
+      let part = parts[index];
+      let type = find-type(directory, part);
+      if (index = parts.size - 1)
+        if (type == #"file" | type == #"link")
+          merge-locators(as(<file-locator>, part), directory)
+        end
+      elseif (type == #"directory")
+        find-part(subdirectory-locator(directory, part), index + 1)
+      end
+    end;
+  if (~member?(parts[0], $skipped-zone-directories, test: \=))
+    find-part(root-directory, 0)
+  end
+end function;
+
+// Load the zone called `name` from the zoneinfo directory `root-directory`, or return #f if
+// it has no TZif file with that name. `loaded-files` maps the resolved paths of files that
+// were loaded before to their zones, and is updated.
+define function load-named-zone
+    (root-directory :: <directory-locator>, name :: <string>, loaded-files :: <string-table>)
+ => (zone :: <zone>?)
+  let locator = find-zone-file(root-directory, name);
+  if (locator & file-exists?(locator)) // It may be a broken link.
+    let file = as(<string>, resolve-locator(locator));
+    element(loaded-files, file, default: #f)
+      | block ()
+          // If this is a link, use the name of the file that it leads to, so that the zone's
+          // name doesn't depend on which of its names was used first.
+          let root = as(<string>, resolve-locator(root-directory));
+          let zone-name = iff(file.size > root.size & starts-with?(file, root),
+                              copy-sequence(file, start: root.size),
+                              name);
+          loaded-files[file] := load-tzif-file(zone-name, locator)
+        exception (<not-tzif-format-error>)
+          #f
+        end
+  end
+end function;
+
 // Load all TZif format files in `root-directory`. Return a map from zone names to <zone>
 // objects. This is designed to read the /usr/share/zoneinfo directory on Linux.
 define function load-tzif-zones

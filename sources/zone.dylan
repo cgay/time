@@ -284,16 +284,38 @@ end method;
 
 // --- Zone database ---
 
-// Maps zone names to <zone>s. Note that multiple names may map to the same zone.
-define variable *zones* :: <string-table> = make(<string-table>);
+// Zones are loaded the first time that something asks for them, because reading the whole
+// database takes a while and most programs need one zone or none.
+
+// Maps the names that have been passed to `find-zone`, with underscores rather than
+// spaces, to <zone>s. Note that multiple names may map to the same zone. Names that weren't
+// found aren't kept, so this can't grow without limit if they come from untrusted input.
+define constant $zones :: <string-table> = make(<string-table>);
+
+// Maps the paths of the files that have been loaded, with links resolved, to <zone>s, so
+// that names for the same file share a zone.
+define constant $zones-by-file :: <string-table> = make(<string-table>);
+
+// Held while using either of the above tables.
+define constant $zones-lock = make(<lock>);
 
 // Find a time zone by name, such as "Europe/Paris" (underscores may also be written as
 // spaces; case matters), or return #f. The `zones` parameter is intended for use by tests.
 define function find-zone (name :: <string>, #key zones) => (zone :: <zone>?)
-  element(zones | *zones*, name, default: #f)
-end function;
-
-// To be called at library initialization time.
-define function initialize-zones () => ()
-  *zones* := load-all-zones();
+  if (zones)
+    element(zones, name, default: #f)
+  else
+    let name = map(method (c) iff(c == ' ', '_', c) end, name);
+    with-lock ($zones-lock)
+      element($zones, name, default: #f)
+        | begin
+            let directory = find-zoneinfo-directory();
+            let zone = directory & load-named-zone(directory, name, $zones-by-file);
+            if (zone)
+              $zones[name] := zone;
+            end;
+            zone
+          end
+    end
+  end
 end function;

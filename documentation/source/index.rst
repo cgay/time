@@ -862,10 +862,12 @@ zone ignores the time. For times before the first transition in an aware zone's
 data the oldest information is used, and for times after the last one the rule
 in the TZif file, if it has one.
 
-The zone database is loaded when the library is initialized, from the directory
-named by the ``TZDIR`` environment variable if it exists, else from the first of
+A zone is loaded from the system's database the first time that it is needed, and
+then kept. The database is the directory named by the ``TZDIR`` environment variable if it exists, else the first of
 the system's standard directories that does (``/usr/share/zoneinfo`` on Linux).
-The ``posix`` and ``right`` subdirectories are skipped.
+The ``posix`` and ``right`` subdirectories are skipped. Some systems, such as
+minimal containers, have no database. There :func:`find-zone` doesn't find any
+zones, and :func:`local-time-zone` normally returns :const:`$utc`.
 
 .. class:: <zone>
    :abstract:
@@ -984,14 +986,15 @@ The ``posix`` and ``right`` subdirectories are skipped.
    :signature: find-zone (name #key zones) => (zone)
 
    :parameter name: An instance of :drm:`<string>`.
-   :parameter #key zones: A table to search instead of the loaded database. For
+   :parameter #key zones: A table to search instead of the system's database. For
       tests.
    :value zone: An instance of :class:`<zone>`, or :drm:`#f`.
 
    The zone with the given name, which is the path of its file relative to the
    zoneinfo directory, such as "America/New_York" or "UTC". Underscores may also
    be written as spaces. Case matters. Returns :drm:`#f` if there is no such zone;
-   which names exist depends on the system's time zone package.
+   which names exist depends on the system's time zone package. Signals
+   :class:`<time-error>` if the zone's file is damaged.
 
    Several names that link to one file share one zone object, so the
    :func:`zone-name` of the result may be another of those names.
