@@ -2,16 +2,18 @@
 
 **Current status as of Dec 2026:**
 
-*  Only tested on Linux and macOS.
+*  Beta software until it has seen more use.
+*  Tested on Linux, macOS, and FreeBSD. 64-bit only.
 *  No Windows support.
-*  No 32-bit support. (Is it necessary?)
-*  No leap second support.
-*  Monotonic clock: `monotonic-nanoseconds()` and `<instant>`.
+*  Leap seconds are not counted, as in Unix time.
+*  Named time zones are loaded from the system's zoneinfo database when first
+   needed, so they are unavailable on systems without one, such as some minimal
+   containers.
 
 This library is intended to be an improvement on the Open Dylan `date` library
 for several reasons:
 
-*  More complete -- it will have full time zone support.
+*  More complete -- it has full time zone support.
 *  More efficient -- each `<time>` instance uses far less memory.
 *  Better naming -- What can I say? I just never liked the name `<date>` to
    represent an instant in time.
@@ -36,7 +38,7 @@ Full documentation may be found at https://package.opendylan.org/time
 
 ## TODO
 
-* Platform other than `x86_64-linux` and `x86_64-darwin`. Do we want to support
+* Platforms other than 64-bit Linux, macOS, and FreeBSD. Do we want to support
   32-bit?
 
 *  `<date>`, `<naive-date>`, `<time-of-day>`?
