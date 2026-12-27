@@ -238,28 +238,23 @@ define function zoneinfo-candidate-directories
 end function;
 
 // Find the directory from which to load TZif files. The TZDIR environment variable
-// takes precedence, as in glibc, followed by the standard system locations.
+// takes precedence, as in glibc, followed by the standard system locations. Returns #f if
+// there is none, as in a minimal container.
 define function find-zoneinfo-directory
-    () => (directory :: <directory-locator>)
+    () => (directory :: false-or(<directory-locator>))
   let tzdir = os/environment-variable("TZDIR");
   let candidates = iff(tzdir & ~empty?(tzdir),
                        concatenate(vector(tzdir), zoneinfo-candidate-directories()),
                        zoneinfo-candidate-directories());
-  let found = find-element(candidates, file-exists?)
-                | time-error("Unable to find a zoneinfo directory. Set the TZDIR environment"
-                             " variable or install the tzdata package. Looked in: %s",
-                           join(candidates, ", "));
-  as(<directory-locator>, found)
+  let found = find-element(candidates, file-exists?);
+  found & as(<directory-locator>, found)
 end function;
 
-// This is the per-platform entry point to load zone data from the file system.
-//
-// The "posix" and "right" subdirectories of the zoneinfo directory duplicate the main
-// tree (the latter with leap seconds), so they are skipped. Files that aren't in TZif
-// format (tzdata.zi, zone.tab, leapseconds, etc.) are skipped by load-tzif-zones.
-// To use the leap-second zones, set TZDIR to the "right" directory.
+// Load the whole database. Only tests use this, to check that every zone can be loaded.
 define function load-all-zones
     () => (zones :: <string-table>)
-  load-tzif-zones(find-zoneinfo-directory(),
-                  skip-directories: #["posix", "right"])
+  load-tzif-zones(find-zoneinfo-directory()
+                    | time-error("Unable to find a zoneinfo directory. Set the TZDIR"
+                                   " environment variable or install the tzdata package."),
+                  skip-directories: $skipped-zone-directories)
 end function;
